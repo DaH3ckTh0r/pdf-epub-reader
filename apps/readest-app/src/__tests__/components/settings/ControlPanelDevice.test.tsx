@@ -76,11 +76,6 @@ vi.mock('@/utils/share', () => ({
   canShareText: () => true,
 }));
 
-vi.mock('@/utils/telemetry', () => ({
-  optInTelemetry: vi.fn(),
-  optOutTelemetry: vi.fn(),
-}));
-
 // Unrelated to the Device section and pulls in the device-control store.
 vi.mock('@/components/settings/PageTurnerSettings', () => ({
   default: () => null,
