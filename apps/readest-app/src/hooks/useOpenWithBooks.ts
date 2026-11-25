@@ -14,7 +14,7 @@ import { decodeFileUrlPath, shouldOpenTransient } from '@/helpers/openWith';
  * event published by `useAppUrlIngress`, filters URLs that look like a file
  * (file://, content://, or plain path), and routes them to the library.
  *
- * Non-file URL shapes (https, readest://, data:, blob:) are skipped here
+ * Non-file URL shapes (https, omnilector://, data:, blob:) are skipped here
  * — other consumers (e.g. `useOpenLaunchLinks`) act on those.
  *
  * Mount this hook alongside `useAppUrlIngress` so the ingress dispatcher is

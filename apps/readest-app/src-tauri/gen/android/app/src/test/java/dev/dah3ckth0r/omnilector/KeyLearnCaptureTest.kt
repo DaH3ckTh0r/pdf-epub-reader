@@ -1,4 +1,4 @@
-package com.bilingify.readest
+package dev.dah3ckth0r.omnilector
 
 import android.view.KeyEvent
 import org.junit.Assert.assertFalse

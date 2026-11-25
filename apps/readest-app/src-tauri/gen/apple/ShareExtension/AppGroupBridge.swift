@@ -27,7 +27,7 @@
 import Foundation
 
 enum AppGroupBridge {
-  static let suiteName = "group.com.bilingify.readest"
+  static let suiteName = "group.dev.dah3ckth0r.omnilector"
   static let groupsKey = "shareExtensionGroups"
   static let defaultGroupNameKey = "shareExtensionDefaultGroupName"
   static let pendingSavesKey = "shareExtensionPendingSaves"

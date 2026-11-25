@@ -232,7 +232,7 @@ const CarMediaLibraryPublisher = () => {
         const book = useLibraryStore.getState().getBookByHash(bookHash);
         const autoplay = !book || !isAudiobook(book);
         const query = autoplay ? '?autoplay=tts' : '';
-        const url = `readest://book/${encodeURIComponent(bookHash)}${query}`;
+        const url = `omnilector://book/${encodeURIComponent(bookHash)}${query}`;
         eventDispatcher.dispatch('app-incoming-url', { urls: [url] });
       },
     )
@@ -286,7 +286,7 @@ const CarMediaLibraryPublisher = () => {
         }
       }
       if (playing) {
-        const url = `readest://book/${encodeURIComponent(bookHash)}?autoplay=tts`;
+        const url = `omnilector://book/${encodeURIComponent(bookHash)}?autoplay=tts`;
         eventDispatcher.dispatch('app-incoming-url', { urls: [url] });
       }
     };

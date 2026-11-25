@@ -921,7 +921,7 @@ describe('VocabularyView Anki link', () => {
       fireEvent.change(within(panel).getByRole('combobox', { name: 'Sentence' }), {
         target: { value: 'sentence' },
       });
-      // AnkiDroid opens a readest:// link only with its "launch other apps" setting on.
+      // AnkiDroid opens a omnilector:// link only with its "launch other apps" setting on.
       const linkHint = /Allow cards to launch other apps/;
       expect(within(panel).queryByText(linkHint)).toBeNull();
       const meaning = within(panel).getByRole('combobox', { name: 'Meaning' });

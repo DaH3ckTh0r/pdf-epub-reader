@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, test, vi } from 'vitest';
 
 /**
  * #7793: custom fonts sync through the file-based providers. A font pass keeps
- * `Readest/fonts.json` and `Readest/fonts/<contentId>/<file>` in step with this
+ * `Omnilector/fonts.json` and `Omnilector/fonts/<contentId>/<file>` in step with this
  * device's fonts; fonts from other devices are listed here and download only
  * when the user picks them.
  */
@@ -25,7 +25,7 @@ import { useSettingsStore } from '@/store/settingsStore';
 import type { CustomFont } from '@/styles/fonts';
 import type { SystemSettings } from '@/types/settings';
 
-const INDEX = '/Readest/fonts.json';
+const INDEX = '/Omnilector/fonts.json';
 const BYTES = new Uint8Array([1, 2, 3, 4]).buffer;
 
 const memoryProvider = () => {
@@ -115,7 +115,7 @@ describe('syncFonts', () => {
 
     await syncFonts(envConfig, r.provider, 'silent');
 
-    expect(r.files.get('/Readest/fonts/c1/Inter-Regular.ttf')).toBe(BYTES);
+    expect(r.files.get('/Omnilector/fonts/c1/Inter-Regular.ttf')).toBe(BYTES);
     expect(r.index().fonts).toEqual([remote()]);
   });
 
@@ -152,7 +152,7 @@ describe('syncFonts', () => {
   test('leaves fonts.json alone when nothing changed', async () => {
     const r = memoryProvider();
     r.setIndex([remote()]);
-    r.files.set('/Readest/fonts/c1/Inter-Regular.ttf', BYTES);
+    r.files.set('/Omnilector/fonts/c1/Inter-Regular.ttf', BYTES);
     seed([font()]);
 
     await syncFonts(envConfig, r.provider, 'silent');
@@ -163,19 +163,19 @@ describe('syncFonts', () => {
   test('a delete here removes the font file from the remote and records it', async () => {
     const r = memoryProvider();
     r.setIndex([remote()]);
-    r.files.set('/Readest/fonts/c1/Inter-Regular.ttf', BYTES);
+    r.files.set('/Omnilector/fonts/c1/Inter-Regular.ttf', BYTES);
     seed([font({ deletedAt: 200 })]);
 
     await syncFonts(envConfig, r.provider, 'silent');
 
-    expect(r.files.has('/Readest/fonts/c1/Inter-Regular.ttf')).toBe(false);
+    expect(r.files.has('/Omnilector/fonts/c1/Inter-Regular.ttf')).toBe(false);
     expect(r.index().fonts).toEqual([remote({ deletedAt: 200 })]);
   });
 
   test('a delete here keeps the file a peer re-imported while this pass ran', async () => {
     const r = memoryProvider();
     r.setIndex([remote()]);
-    r.files.set('/Readest/fonts/c1/Inter-Regular.ttf', BYTES);
+    r.files.set('/Omnilector/fonts/c1/Inter-Regular.ttf', BYTES);
     seed([font({ deletedAt: 200 })]);
     const readText = r.provider.readText;
     r.provider.readText = async (p) => {
@@ -188,13 +188,13 @@ describe('syncFonts', () => {
     await syncFonts(envConfig, r.provider, 'silent');
 
     expect(r.index().fonts).toEqual([remote({ addedAt: 300 })]);
-    expect(r.files.get('/Readest/fonts/c1/Inter-Regular.ttf')).toBe(BYTES);
+    expect(r.files.get('/Omnilector/fonts/c1/Inter-Regular.ttf')).toBe(BYTES);
   });
 
   test('a delete whose file removal fails is tried again next pass', async () => {
     const r = memoryProvider();
     r.setIndex([remote()]);
-    r.files.set('/Readest/fonts/c1/Inter-Regular.ttf', BYTES);
+    r.files.set('/Omnilector/fonts/c1/Inter-Regular.ttf', BYTES);
     seed([font({ deletedAt: 200 })]);
     const deleteDir = r.provider.deleteDir;
     r.provider.deleteDir = async () => {
@@ -208,7 +208,7 @@ describe('syncFonts', () => {
     r.provider.deleteDir = deleteDir;
     await syncFonts(envConfig, r.provider, 'silent');
 
-    expect(r.files.has('/Readest/fonts/c1/Inter-Regular.ttf')).toBe(false);
+    expect(r.files.has('/Omnilector/fonts/c1/Inter-Regular.ttf')).toBe(false);
     expect(r.index().fonts).toEqual([remote({ deletedAt: 200 })]);
   });
 
@@ -227,7 +227,7 @@ describe('syncFonts', () => {
   test('a re-import here uploads again after an older delete elsewhere raced it', async () => {
     const r = memoryProvider();
     r.setIndex([remote()]);
-    r.files.set('/Readest/fonts/c1/Inter-Regular.ttf', BYTES);
+    r.files.set('/Omnilector/fonts/c1/Inter-Regular.ttf', BYTES);
     seed([font({ downloadedAt: 300 })]);
     const readText = r.provider.readText;
     let peerDeleted = false;
@@ -236,7 +236,7 @@ describe('syncFonts', () => {
       if (!peerDeleted) {
         // Both passes read the old index; the peer's delete at 200 lands first.
         peerDeleted = true;
-        r.files.delete('/Readest/fonts/c1/Inter-Regular.ttf');
+        r.files.delete('/Omnilector/fonts/c1/Inter-Regular.ttf');
         r.setIndex([remote({ deletedAt: 200 })]);
       }
       return body;
@@ -245,14 +245,14 @@ describe('syncFonts', () => {
     await syncFonts(envConfig, r.provider, 'silent');
     await syncFonts(envConfig, r.provider, 'silent');
 
-    expect(r.files.get('/Readest/fonts/c1/Inter-Regular.ttf')).toBe(BYTES);
+    expect(r.files.get('/Omnilector/fonts/c1/Inter-Regular.ttf')).toBe(BYTES);
     expect(r.index().fonts).toEqual([remote({ addedAt: 300 })]);
   });
 
   test('a delete lost to a racing write is listed again, then the re-import uploads', async () => {
     const r = memoryProvider();
     r.setIndex([remote()]);
-    r.files.set('/Readest/fonts/c1/Inter-Regular.ttf', BYTES);
+    r.files.set('/Omnilector/fonts/c1/Inter-Regular.ttf', BYTES);
     const deleter = [font({ deletedAt: 200 })];
     const importer = [
       font({ downloadedAt: 300 }),
@@ -265,7 +265,7 @@ describe('syncFonts', () => {
       const body = await readText(p);
       if (++reads === 2) {
         // The peer's delete at 200 commits after this pass re-reads fonts.json.
-        r.files.delete('/Readest/fonts/c1/Inter-Regular.ttf');
+        r.files.delete('/Omnilector/fonts/c1/Inter-Regular.ttf');
         r.setIndex([remote({ deletedAt: 200 })]);
       }
       return body;
@@ -278,7 +278,7 @@ describe('syncFonts', () => {
       ['c1', undefined],
       ['c2', undefined],
     ]);
-    expect(r.files.has('/Readest/fonts/c1/Inter-Regular.ttf')).toBe(false);
+    expect(r.files.has('/Omnilector/fonts/c1/Inter-Regular.ttf')).toBe(false);
 
     // The deleter's next pass still sees its delete as the later event.
     seed(deleter);
@@ -288,14 +288,14 @@ describe('syncFonts', () => {
     // The importer's next pass sees a delete older than its import.
     seed(importer);
     await syncFonts(envConfig, r.provider, 'silent');
-    expect(r.files.get('/Readest/fonts/c1/Inter-Regular.ttf')).toBe(BYTES);
+    expect(r.files.get('/Omnilector/fonts/c1/Inter-Regular.ttf')).toBe(BYTES);
     expect(r.index().fonts.find((f) => f.contentId === 'c1')).toEqual(remote({ addedAt: 300 }));
   });
 
   test('keeps a delete a peer commits while this pass runs', async () => {
     const r = memoryProvider();
     r.setIndex([remote()]);
-    r.files.set('/Readest/fonts/c1/Inter-Regular.ttf', BYTES);
+    r.files.set('/Omnilector/fonts/c1/Inter-Regular.ttf', BYTES);
     seed([font(), font({ id: 'f2', contentId: 'c2', bundleDir: 'b2', path: 'b2/Inter-Bold.ttf' })]);
     const writeBinary = r.provider.writeBinary;
     r.provider.writeBinary = async (p, body, type) => {
@@ -332,7 +332,7 @@ describe('syncFonts', () => {
 
     await syncFonts(envConfig, r.provider, 'silent');
 
-    expect(r.files.get('/Readest/fonts/c1/Inter-Regular.ttf')).toBe(BYTES);
+    expect(r.files.get('/Omnilector/fonts/c1/Inter-Regular.ttf')).toBe(BYTES);
     expect(fontsHere()[0]?.deletedAt).toBeUndefined();
     expect(r.index().fonts).toEqual([remote({ addedAt: 300 })]);
   });
@@ -376,7 +376,7 @@ describe('syncFonts', () => {
 describe('downloadFont', () => {
   test('writes the font file into its bundle dir', async () => {
     const r = memoryProvider();
-    r.files.set('/Readest/fonts/c1/Inter-Regular.ttf', BYTES);
+    r.files.set('/Omnilector/fonts/c1/Inter-Regular.ttf', BYTES);
 
     expect(await downloadFont(r.provider, appService as never, font({ unavailable: true }))).toBe(
       true,

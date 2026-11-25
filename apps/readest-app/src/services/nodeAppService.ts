@@ -16,7 +16,7 @@ import {
   LOCAL_IMAGES_SUBDIR,
 } from './constants';
 
-const APP_NAME = 'Readest';
+import { APP_NAME } from '@/services/brand';
 
 // System directory getters matching Tauri's appDataDir, appConfigDir, etc.
 function getAppDataDir(): string {

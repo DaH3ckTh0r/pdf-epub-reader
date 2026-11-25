@@ -8,24 +8,24 @@ import org.junit.Test
 class OAuthCallbackTargetTest {
     @Test
     fun oneDriveCallback_acceptsProviderRootSlash() {
-        val target = OAuthCallbackTarget.parse("readest-onedrive://auth")
+        val target = OAuthCallbackTarget.parse("omnilector-onedrive://auth")
 
         assertNotNull(target)
         assertTrue(
-            target!!.matches("readest-onedrive://auth/?code=CODE&state=STATE"),
+            target!!.matches("omnilector-onedrive://auth/?code=CODE&state=STATE"),
         )
     }
 
     @Test
     fun oneDriveCallback_rejectsWrongHost() {
-        val target = OAuthCallbackTarget.parse("readest-onedrive://auth")
+        val target = OAuthCallbackTarget.parse("omnilector-onedrive://auth")
 
         assertNotNull(target)
         assertFalse(
-            target!!.matches("readest-onedrive://attacker/?code=CODE&state=STATE"),
+            target!!.matches("omnilector-onedrive://attacker/?code=CODE&state=STATE"),
         )
         assertFalse(
-            target.matches("readest-onedrive://auth:1234/?code=CODE&state=STATE"),
+            target.matches("omnilector-onedrive://auth:1234/?code=CODE&state=STATE"),
         )
     }
 
@@ -50,11 +50,11 @@ class OAuthCallbackTargetTest {
 
     @Test
     fun supabaseCallback_requiresItsRegisteredHost() {
-        val target = OAuthCallbackTarget.parse("readest://auth-callback")
+        val target = OAuthCallbackTarget.parse("omnilector://auth-callback")
 
         assertNotNull(target)
-        assertTrue(target!!.matches("readest://auth-callback#access_token=TOKEN"))
-        assertFalse(target.matches("readest://other#access_token=TOKEN"))
+        assertTrue(target!!.matches("omnilector://auth-callback#access_token=TOKEN"))
+        assertFalse(target.matches("omnilector://other#access_token=TOKEN"))
     }
 
     @Test

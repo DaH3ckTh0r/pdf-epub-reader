@@ -536,7 +536,7 @@ type AppRuntime = tauri_runtime_cef::CefRuntime;
 type AppRuntime = tauri::Wry;
 
 #[cfg(desktop)]
-const SINGLE_INSTANCE_DBUS_ID: &str = "com.bilingify.readest";
+const SINGLE_INSTANCE_DBUS_ID: &str = "dev.dah3ckth0r.omnilector";
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 #[cfg_attr(

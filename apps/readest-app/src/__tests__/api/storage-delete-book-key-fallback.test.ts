@@ -86,13 +86,13 @@ beforeEach(() => {
     {
       id: 'book',
       user_id: USER,
-      file_key: `${USER}/Readest/Books/${HASH}/${HASH}.epub`,
+      file_key: `${USER}/Omnilector/Books/${HASH}/${HASH}.epub`,
       book_hash: HASH,
     },
     {
       id: 'cover',
       user_id: USER,
-      file_key: `${USER}/Readest/Books/${HASH}/cover.png`,
+      file_key: `${USER}/Omnilector/Books/${HASH}/cover.png`,
       book_hash: HASH,
     },
   ];
@@ -100,31 +100,31 @@ beforeEach(() => {
 
 describe('DELETE /api/storage/delete — book file uploaded under another name', () => {
   it('deletes the hash-named book file when the app asks for the title-named key', async () => {
-    const status = await deleteKey(`${USER}/Readest/Books/${HASH}/Repro Deletion Test.epub`);
+    const status = await deleteKey(`${USER}/Omnilector/Books/${HASH}/Repro Deletion Test.epub`);
 
     expect(status).toBe(200);
-    expect(deleteObjectMock).toHaveBeenCalledWith(`${USER}/Readest/Books/${HASH}/${HASH}.epub`);
+    expect(deleteObjectMock).toHaveBeenCalledWith(`${USER}/Omnilector/Books/${HASH}/${HASH}.epub`);
     expect(deletedIds).toEqual(['book']);
   });
 
   it('still deletes an exact key as before', async () => {
-    const status = await deleteKey(`${USER}/Readest/Books/${HASH}/cover.png`);
+    const status = await deleteKey(`${USER}/Omnilector/Books/${HASH}/cover.png`);
 
     expect(status).toBe(200);
-    expect(deleteObjectMock).toHaveBeenCalledWith(`${USER}/Readest/Books/${HASH}/cover.png`);
+    expect(deleteObjectMock).toHaveBeenCalledWith(`${USER}/Omnilector/Books/${HASH}/cover.png`);
     expect(deletedIds).toEqual(['cover']);
   });
 
   it('does not fall back to a file of another extension', async () => {
-    const status = await deleteKey(`${USER}/Readest/Books/${HASH}/Repro Deletion Test.pdf`);
+    const status = await deleteKey(`${USER}/Omnilector/Books/${HASH}/Repro Deletion Test.pdf`);
 
     expect(status).toBe(404);
     expect(deleteObjectMock).not.toHaveBeenCalled();
     expect(deletedIds).toEqual([]);
   });
 
-  it('does not fall back for a key outside Readest/Books', async () => {
-    const status = await deleteKey(`${USER}/Readest/BookNotes/${HASH}/Repro Deletion Test.epub`);
+  it('does not fall back for a key outside Omnilector/Books', async () => {
+    const status = await deleteKey(`${USER}/Omnilector/BookNotes/${HASH}/Repro Deletion Test.epub`);
 
     expect(status).toBe(404);
     expect(deleteObjectMock).not.toHaveBeenCalled();
@@ -132,7 +132,7 @@ describe('DELETE /api/storage/delete — book file uploaded under another name',
 
   it("never resolves to another user's file", async () => {
     rows = rows.map((row) => ({ ...row, user_id: 'someone-else' }));
-    const status = await deleteKey(`${USER}/Readest/Books/${HASH}/Repro Deletion Test.epub`);
+    const status = await deleteKey(`${USER}/Omnilector/Books/${HASH}/Repro Deletion Test.epub`);
 
     expect(status).toBe(404);
     expect(deleteObjectMock).not.toHaveBeenCalled();

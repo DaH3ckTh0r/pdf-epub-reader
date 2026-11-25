@@ -1,16 +1,17 @@
 import { Book } from '@/types/book';
 import { EXTS } from '@/libs/document';
 import { makeSafeFilename } from '@/utils/misc';
+import { APP_NAME } from '@/services/brand';
 
 /**
- * Layout convention for the "Readest" subtree under the user's configured
+ * Layout convention for the app's subtree under the user's configured
  * rootPath, shared by every file-based sync provider (WebDAV today; Google
  * Drive / Dropbox / FTP / SFTP in future). The whole sync feature is scoped
  * to this subtree so we never touch unrelated files in the user's storage.
  *
  * Tree:
  *   <rootPath>/
- *     Readest/
+ *     Omnilector/
  *       library.json                                 ← shared index
  *       books/
  *         <hash>/
@@ -28,9 +29,11 @@ import { makeSafeFilename } from '@/utils/misc';
  * These builders are pure functions of `rootPath` — no transport knowledge.
  * The directory/file names below are a FROZEN wire layout: changing them
  * would orphan every existing remote tree, so they must stay byte-stable.
+ * SYNC_BASE_DIR follows APP_NAME so this app's tree never mixes with a
+ * Readest install syncing to the same account.
  */
 
-export const SYNC_BASE_DIR = 'Readest';
+export const SYNC_BASE_DIR = APP_NAME;
 export const SYNC_BOOKS_DIR = 'books';
 export const SYNC_LIBRARY_FILE = 'library.json';
 export const SYNC_BOOK_CONFIG_FILE = 'config.json';

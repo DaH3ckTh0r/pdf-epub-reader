@@ -164,7 +164,7 @@ describe('FileSyncEngine.syncLibrary — deletion propagation (#4860)', () => {
       readText: async () => null, // fresh remote index
       list: async (path: string) =>
         path.endsWith('/books')
-          ? [{ name: 'h1', path: '/Readest/books/h1', isDirectory: true }]
+          ? [{ name: 'h1', path: '/Omnilector/books/h1', isDirectory: true }]
           : [],
       captured,
     });
@@ -182,7 +182,7 @@ describe('FileSyncEngine.syncLibrary — deletion propagation (#4860)', () => {
       deviceId: 'd',
     });
 
-    expect(captured.deletedDirs).toContain('/Readest/books/h1');
+    expect(captured.deletedDirs).toContain('/Omnilector/books/h1');
     const pushed = JSON.parse(libraryWrite(captured)!.body) as RemoteLibraryIndex;
     expect(pushed.books.find((book) => book.hash === 'h1')?.fileSyncDeletionRequestedAt).toBe(100);
   });
@@ -193,7 +193,7 @@ describe('FileSyncEngine.syncLibrary — deletion propagation (#4860)', () => {
       readText: async () => null,
       list: async (path: string) =>
         path.endsWith('/books')
-          ? [{ name: 'h1', path: '/Readest/books/h1', isDirectory: true }]
+          ? [{ name: 'h1', path: '/Omnilector/books/h1', isDirectory: true }]
           : [],
       captured,
     });
@@ -215,7 +215,7 @@ describe('FileSyncEngine.syncLibrary — deletion propagation (#4860)', () => {
       readText: async () => null,
       list: async (path: string) =>
         path.endsWith('/books')
-          ? [{ name: 'h1', path: '/Readest/books/h1', isDirectory: true }]
+          ? [{ name: 'h1', path: '/Omnilector/books/h1', isDirectory: true }]
           : [],
       captured,
     });
@@ -242,11 +242,11 @@ describe('FileSyncEngine.syncLibrary — deletion propagation (#4860)', () => {
         path.endsWith('library.json') ? JSON.stringify(makeIndex([remoteLive])) : null,
       list: async (path: string) =>
         path.endsWith('/books')
-          ? [{ name: 'h1', path: '/Readest/books/h1', isDirectory: true }]
+          ? [{ name: 'h1', path: '/Omnilector/books/h1', isDirectory: true }]
           : [
               {
                 name: 'Revived.epub',
-                path: '/Readest/books/h1/Revived.epub',
+                path: '/Omnilector/books/h1/Revived.epub',
                 isDirectory: false,
                 size: 50,
               },

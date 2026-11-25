@@ -89,7 +89,7 @@ describe('FileSyncEngine.pushBookFile — streaming upload', () => {
     expect(res).toEqual({ uploaded: true });
     expect(uploadStream).toHaveBeenCalledTimes(1);
     expect(uploadStream).toHaveBeenCalledWith(
-      expect.stringContaining('/Readest/books/h1/'),
+      expect.stringContaining('/Omnilector/books/h1/'),
       '/local/x.epub',
     );
   });
@@ -173,11 +173,11 @@ describe('FileSyncEngine.syncLibrary — remote discovery + cloud shelf (#5009)'
       readBinary,
       list: async (path: string) =>
         path.endsWith('/books')
-          ? [{ name: 'h2', path: '/Readest/books/h2', isDirectory: true }]
+          ? [{ name: 'h2', path: '/Omnilector/books/h2', isDirectory: true }]
           : [
               {
                 name: 'Remote.epub',
-                path: '/Readest/books/h2/Remote.epub',
+                path: '/Omnilector/books/h2/Remote.epub',
                 isDirectory: false,
                 size: 50,
               },
@@ -204,7 +204,7 @@ describe('FileSyncEngine.syncLibrary — remote discovery + cloud shelf (#5009)'
     expect(downloadStream).not.toHaveBeenCalled();
     expect(prepareLocalBookPath).not.toHaveBeenCalled();
     expect(readBinary).toHaveBeenCalledTimes(1);
-    expect(readBinary).toHaveBeenCalledWith('/Readest/books/h2/cover.png');
+    expect(readBinary).toHaveBeenCalledWith('/Omnilector/books/h2/cover.png');
     expect(saveBookCover).toHaveBeenCalledTimes(1);
     expect(saveBookConfig).toHaveBeenCalledWith(
       expect.objectContaining({ hash: 'h2' }),
@@ -233,11 +233,11 @@ describe('FileSyncEngine.syncLibrary — remote discovery + cloud shelf (#5009)'
       },
       list: async (path: string) =>
         path.endsWith('/books')
-          ? [{ name: 'h2', path: '/Readest/books/h2', isDirectory: true }]
+          ? [{ name: 'h2', path: '/Omnilector/books/h2', isDirectory: true }]
           : [
               {
                 name: 'Remote.epub',
-                path: '/Readest/books/h2/Remote.epub',
+                path: '/Omnilector/books/h2/Remote.epub',
                 isDirectory: false,
                 size: 50,
               },
@@ -273,13 +273,18 @@ describe('FileSyncEngine.downloadBookFile', () => {
   const hashDirListing = (withFile: boolean) => async (p: string) => {
     if (!p.endsWith('/books/h1')) return [];
     const entries = [
-      { name: 'config.json', path: '/Readest/books/h1/config.json', isDirectory: false, size: 1 },
-      { name: 'cover.png', path: '/Readest/books/h1/cover.png', isDirectory: false, size: 2 },
+      {
+        name: 'config.json',
+        path: '/Omnilector/books/h1/config.json',
+        isDirectory: false,
+        size: 1,
+      },
+      { name: 'cover.png', path: '/Omnilector/books/h1/cover.png', isDirectory: false, size: 2 },
     ];
     if (withFile)
       entries.push({
         name: 'B.epub',
-        path: '/Readest/books/h1/B.epub',
+        path: '/Omnilector/books/h1/B.epub',
         isDirectory: false,
         size: 9,
       });
@@ -321,7 +326,7 @@ describe('FileSyncEngine.downloadBookFile', () => {
 
     expect(ok).toBe(true);
     expect(downloadStream).toHaveBeenCalledWith(
-      '/Readest/books/h1/B.epub',
+      '/Omnilector/books/h1/B.epub',
       '/local/h1/B.epub',
       undefined,
     );
@@ -341,7 +346,7 @@ describe('FileSyncEngine.downloadBookFile', () => {
 
     expect(ok).toBe(true);
     expect(downloadStream).toHaveBeenCalledWith(
-      '/Readest/books/h1/B.epub',
+      '/Omnilector/books/h1/B.epub',
       '/local/h1/B.epub',
       onProgress,
     );
@@ -511,7 +516,7 @@ describe('FileSyncEngine.syncLibrary — incremental diff (default)', () => {
     );
 
     expect(res.filesUploaded).toBe(1);
-    expect(binaryWrites.some((p) => p.includes('/Readest/books/h1/'))).toBe(true);
+    expect(binaryWrites.some((p) => p.includes('/Omnilector/books/h1/'))).toBe(true);
     // The config is already in sync, so it must NOT be re-pushed.
     expect(configWrites(captured)).toHaveLength(0);
     // The upload is recorded so the next incremental sync skips the probe.
@@ -852,14 +857,20 @@ describe('FileSyncEngine.syncLibrary — remote change detection', () => {
 describe('FileSyncEngine.syncLibrary — empty-dir record', () => {
   const opts = { strategy: 'silent', syncBooks: false, deviceId: 'd' } as const;
   const orphanListing = (withFile: boolean) => async (p: string) => {
-    if (p.endsWith('/books')) return [{ name: 'h9', path: '/Readest/books/h9', isDirectory: true }];
+    if (p.endsWith('/books'))
+      return [{ name: 'h9', path: '/Omnilector/books/h9', isDirectory: true }];
     const entries = [
-      { name: 'config.json', path: '/Readest/books/h9/config.json', isDirectory: false, size: 1 },
+      {
+        name: 'config.json',
+        path: '/Omnilector/books/h9/config.json',
+        isDirectory: false,
+        size: 1,
+      },
     ];
     if (withFile)
       entries.push({
         name: 'B.epub',
-        path: '/Readest/books/h9/B.epub',
+        path: '/Omnilector/books/h9/B.epub',
         isDirectory: false,
         size: 9,
       });
@@ -902,7 +913,7 @@ describe('FileSyncEngine.syncLibrary — empty-dir record', () => {
     await new FileSyncEngine(provider, fakeStore()).syncLibrary([], opts);
 
     expect(list).toHaveBeenCalledWith(expect.stringContaining('/books'));
-    expect(list).not.toHaveBeenCalledWith('/Readest/books/h9');
+    expect(list).not.toHaveBeenCalledWith('/Omnilector/books/h9');
     // Nothing changed — the record survives by NOT re-pushing the index.
     expect(captured.writes.some((w) => w.path.endsWith('library.json'))).toBe(false);
   });
@@ -1113,7 +1124,7 @@ describe('FileSyncEngine.syncLibrary — ABS books never push a file', () => {
 
 // The engine passes the FULL ancestor chain to ensureDir for every book, so a
 // stateless provider (OneDrive create-folder, WebDAV MKCOL) re-creates the
-// shared parents (/Readest, /Readest/books) on each book — a redundant round
+// shared parents (/Omnilector, /Omnilector/books) on each book — a redundant round
 // trip and a 409 "name already exists" flood at library scale. The engine now
 // memoises ensured dirs (+ single-flights concurrent creates) for the session.
 describe('FileSyncEngine — ensureDir session cache', () => {
@@ -1132,11 +1143,11 @@ describe('FileSyncEngine — ensureDir session cache', () => {
     await engine.pushBookConfig(makeBook('h2'), cfg, 'd');
 
     // The shared parents are created exactly once despite two books...
-    expect(ensured.filter((d) => d === '/Readest')).toHaveLength(1);
-    expect(ensured.filter((d) => d === '/Readest/books')).toHaveLength(1);
+    expect(ensured.filter((d) => d === '/Omnilector')).toHaveLength(1);
+    expect(ensured.filter((d) => d === '/Omnilector/books')).toHaveLength(1);
     // ...while each book's own hash dir is still created.
-    expect(ensured.filter((d) => d === '/Readest/books/h1')).toHaveLength(1);
-    expect(ensured.filter((d) => d === '/Readest/books/h2')).toHaveLength(1);
+    expect(ensured.filter((d) => d === '/Omnilector/books/h1')).toHaveLength(1);
+    expect(ensured.filter((d) => d === '/Omnilector/books/h2')).toHaveLength(1);
   });
 
   test('single-flights concurrent creates of the same shared parent', async () => {
@@ -1145,7 +1156,7 @@ describe('FileSyncEngine — ensureDir session cache', () => {
     const provider = fakeProvider({
       captured: { writes: [] },
       ensureDir: async (paths: string[]) => {
-        if (paths[0] === '/Readest') {
+        if (paths[0] === '/Omnilector') {
           inFlightReadest += 1;
           maxInFlightReadest = Math.max(maxInFlightReadest, inFlightReadest);
           await new Promise((r) => setTimeout(r, 5));
@@ -1160,7 +1171,7 @@ describe('FileSyncEngine — ensureDir session cache', () => {
       engine.pushBookConfig(makeBook('h3'), cfg, 'd'),
     ]);
 
-    // Three book pushes race to ensure /Readest, but the in-flight lock collapses
+    // Three book pushes race to ensure /Omnilector, but the in-flight lock collapses
     // them to a single create.
     expect(maxInFlightReadest).toBe(1);
   });

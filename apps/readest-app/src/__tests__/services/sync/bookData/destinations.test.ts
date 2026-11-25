@@ -27,9 +27,9 @@ describe('file-sync destination', () => {
   test('writes under books/<hash>/<kind>/', async () => {
     const dest = createFileSyncDestination('webdav', provider);
     await dest.write('h', 'tts', 'a.mp3', bytes('mp3'), 'audio/mpeg');
-    expect(provider.files.has('/Readest/books/h/tts/a.mp3')).toBe(true);
+    expect(provider.files.has('/Omnilector/books/h/tts/a.mp3')).toBe(true);
     expect(provider.ops[0]).toBe(
-      'ensureDir:/Readest,/Readest/books,/Readest/books/h,/Readest/books/h/tts',
+      'ensureDir:/Omnilector,/Omnilector/books,/Omnilector/books/h,/Omnilector/books/h/tts',
     );
     expect(dest.id).toBe('webdav');
   });
@@ -42,7 +42,7 @@ describe('file-sync destination', () => {
   });
 
   test('a folder its listing found is not prepared again before writing', async () => {
-    provider.files.set('/Readest/books/h/tts/a.mp3', bytes('mp3'));
+    provider.files.set('/Omnilector/books/h/tts/a.mp3', bytes('mp3'));
     const dest = createFileSyncDestination('webdav', provider);
     await dest.list('h', 'tts');
     await dest.write('h', 'tts', 'b.mp3', bytes('mp3'), 'audio/mpeg');
@@ -50,8 +50,8 @@ describe('file-sync destination', () => {
   });
 
   test('lists and reads that kind', async () => {
-    provider.files.set('/Readest/books/h/tts/a.mp3', bytes('mp3'));
-    provider.files.set('/Readest/books/h/Title.epub', bytes('epub'));
+    provider.files.set('/Omnilector/books/h/tts/a.mp3', bytes('mp3'));
+    provider.files.set('/Omnilector/books/h/Title.epub', bytes('epub'));
     const dest = createFileSyncDestination('webdav', provider);
     expect(await dest.list('h', 'tts')).toEqual(new Set(['a.mp3']));
     expect(new TextDecoder().decode((await dest.read('h', 'tts', 'a.mp3'))!)).toBe('mp3');
@@ -101,9 +101,9 @@ describe('Readest Cloud destination', () => {
   test("lists only that kind's files, from one listing of the book", async () => {
     listFilesMock.mockResolvedValue({
       files: [
-        { file_key: 'u1/Readest/Books/h/tts/a.mp3' },
-        { file_key: 'u1/Readest/Books/h/Title.epub' },
-        { file_key: 'u1/Readest/Books/h/cover.png' },
+        { file_key: 'u1/Omnilector/Books/h/tts/a.mp3' },
+        { file_key: 'u1/Omnilector/Books/h/Title.epub' },
+        { file_key: 'u1/Omnilector/Books/h/cover.png' },
       ],
     });
     expect(await cloud().list('h', 'tts')).toEqual(new Set(['a.mp3']));
@@ -114,7 +114,7 @@ describe('Readest Cloud destination', () => {
     // `uploadedAt` is also set when the book's file is on a file-sync backend
     // only (#5084), so the listing decides: no book file, no book data.
     listFilesMock.mockResolvedValue({
-      files: [{ file_key: 'u1/Readest/Books/h/tts/a.mp3' }],
+      files: [{ file_key: 'u1/Omnilector/Books/h/tts/a.mp3' }],
     });
     expect(await cloud().list('h', 'tts')).toBeNull();
     listFilesMock.mockResolvedValue({ files: [] });
@@ -132,14 +132,14 @@ describe('Readest Cloud destination', () => {
     expect(appService.writeFile).toHaveBeenCalledWith('book-data-outbox/a.mp3', 'Cache', body);
     expect(appService.uploadFileToCloud).toHaveBeenCalledWith(
       'book-data-outbox/a.mp3',
-      'Readest/Books/h/tts/a.mp3',
+      'Omnilector/Books/h/tts/a.mp3',
       'Cache',
       expect.any(Function),
       'h',
     );
     expect(calls).toEqual([
       'writeFile:Cache:book-data-outbox/a.mp3',
-      'upload:book-data-outbox/a.mp3->Readest/Books/h/tts/a.mp3',
+      'upload:book-data-outbox/a.mp3->Omnilector/Books/h/tts/a.mp3',
       'deleteFile:Cache:book-data-outbox/a.mp3',
     ]);
   });
@@ -159,7 +159,7 @@ describe('Readest Cloud destination', () => {
     await expect(
       cloud().write('h', 'tts', 'a.json', bytes('{}'), 'application/json'),
     ).rejects.toThrow('Network error');
-    expect(deleteCloudFileMock).toHaveBeenCalledWith('Readest/Books/h/tts/a.json');
+    expect(deleteCloudFileMock).toHaveBeenCalledWith('Omnilector/Books/h/tts/a.json');
   });
 
   test('a successful upload deletes nothing in the cloud', async () => {
@@ -171,7 +171,7 @@ describe('Readest Cloud destination', () => {
     const out = await cloud().read('h', 'tts', 'a.mp3');
     expect(downloadFileMock).toHaveBeenCalledWith(
       expect.objectContaining({
-        cfp: 'Readest/Books/h/tts/a.mp3',
+        cfp: 'Omnilector/Books/h/tts/a.mp3',
         dst: '/Cache/book-data-inbox/a.mp3',
       }),
     );
