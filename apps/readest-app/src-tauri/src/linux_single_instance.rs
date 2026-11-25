@@ -49,7 +49,7 @@ mod tests {
             dbus_name_and_path("dev.dah3ckth0r.omnilector"),
             (
                 "dev.dah3ckth0r.omnilector.SingleInstance".to_string(),
-                "/dev.dah3ckth0r.omnilector/SingleInstance".to_string()
+                "/dev/dah3ckth0r/omnilector/SingleInstance".to_string()
             )
         );
     }
