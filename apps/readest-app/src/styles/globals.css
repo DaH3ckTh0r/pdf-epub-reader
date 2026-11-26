@@ -20,7 +20,10 @@
 @custom-variant hover (&:hover);
 
 @theme {
-  --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+  /* Native emoji fonts first; the bundled one covers Linux without any. */
+  --font-sans:
+    'Inter', ui-sans-serif, system-ui, sans-serif, 'Apple Color Emoji', 'Segoe UI Emoji',
+    'Omnilector Emoji';
 
   /* Tailwind 4 replaced the default palette with wider-gamut oklch values, so
      every `*-green-500`-style accent shifted (more vivid on P3 displays). Pin
@@ -231,6 +234,20 @@
   font-weight: 100 900;
   font-style: italic;
   font-display: swap;
+}
+
+/* Noto Color Emoji (SIL OFL 1.1, public/fonts/NotoColorEmoji-OFL.txt) for systems
+   without an emoji font, such as a minimal Linux: the AI assistant's emoji
+   showed as boxes there. unicode-range keeps it to emoji, so it is only
+   fetched when one is on screen. */
+@font-face {
+  font-family: 'Omnilector Emoji';
+  src: url('/fonts/NotoColorEmoji.ttf') format('truetype');
+  font-display: swap;
+  unicode-range:
+    U+200D, U+203C, U+2049, U+20E3, U+2122, U+2139, U+2194-21AA, U+231A-23FF, U+24C2,
+    U+25AA-25FE, U+2600-27BF, U+2934-2935, U+2B05-2B55, U+3030, U+303D, U+3297, U+3299,
+    U+FE0F, U+1F000-1FAFF, U+E0020-E007F;
 }
 
 /* Hide the native number-input spinner arrows. WebKit on macOS draws
