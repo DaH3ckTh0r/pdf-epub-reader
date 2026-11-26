@@ -3,6 +3,7 @@ import { aiStore } from './storage/aiStore';
 import { chunkSection, extractTextFromDocument } from './utils/chunker';
 import { withRetryAndTimeout, AI_TIMEOUTS, AI_RETRY_CONFIGS } from './utils/retry';
 import { getAIProvider } from './providers';
+import { embeddingModelIdFor } from './embeddingSource';
 import { aiLogger } from './logger';
 import type { AISettings, TextChunk, ScoredChunk, EmbeddingProgress, BookIndexMeta } from './types';
 
@@ -117,11 +118,7 @@ export async function indexBook(
     }
 
     onProgress?.({ current: 0, total: allChunks.length, phase: 'embedding' });
-    // Claude takes its embeddings from Ollama (Anthropic has no embeddings API).
-    const embeddingModelName =
-      settings.provider === 'openrouter'
-        ? settings.openrouterEmbeddingModel || 'text-embedding-3-small'
-        : settings.ollamaEmbeddingModel;
+    const embeddingModelName = embeddingModelIdFor(settings);
     aiLogger.embedding.start(embeddingModelName, allChunks.length);
 
     const texts = allChunks.map((c) => c.text);

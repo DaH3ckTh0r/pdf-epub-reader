@@ -58,6 +58,24 @@ describe('AIPanel providers', () => {
     expect(screen.getByDisplayValue('nomic-embed-text')).toBeTruthy();
   });
 
+  it('lets Claude take embeddings from LM Studio instead of Ollama', () => {
+    renderPanel({ provider: 'anthropic' });
+
+    fireEvent.change(screen.getByLabelText('Embeddings'), {
+      target: { value: 'openai-compatible' },
+    });
+    expect(screen.queryByText('Embeddings Server (Ollama)')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'LM Studio' }));
+
+    expect(screen.getByDisplayValue('http://127.0.0.1:1234/v1')).toBeTruthy();
+    expect(h.saveSettings).toHaveBeenCalledWith(
+      {},
+      expect.objectContaining({
+        aiSettings: expect.objectContaining({ anthropicEmbeddingSource: 'openai-compatible' }),
+      }),
+    );
+  });
+
   it('fills in the LM Studio endpoint from its preset', () => {
     renderPanel({ provider: 'openrouter' });
 

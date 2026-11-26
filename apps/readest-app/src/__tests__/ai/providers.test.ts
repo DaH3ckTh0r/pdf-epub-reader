@@ -44,6 +44,7 @@ import { OllamaProvider } from '@/services/ai/providers/OllamaProvider';
 import { AnthropicProvider } from '@/services/ai/providers/AnthropicProvider';
 import { createOllama } from 'ai-sdk-ollama';
 import { createAnthropic } from '@ai-sdk/anthropic';
+import { createOpenAICompatible } from '@ai-sdk/openai-compatible';
 import { OpenRouterProvider } from '@/services/ai/providers/OpenRouterProvider';
 import { getAIProvider } from '@/services/ai/providers';
 import type { AISettings } from '@/services/ai/types';
@@ -168,6 +169,25 @@ describe('AnthropicProvider', () => {
       embeddingModel: ReturnType<typeof vi.fn>;
     };
     expect(ollama.embeddingModel).toHaveBeenCalledWith('bge-m3');
+  });
+
+  test('can take embeddings from LM Studio or another OpenAI-compatible server', () => {
+    new AnthropicProvider(
+      claude({
+        anthropicEmbeddingSource: 'openai-compatible',
+        openrouterBaseUrl: 'http://127.0.0.1:1234/v1',
+        openrouterEmbeddingModel: 'text-embedding-nomic-embed-text-v1.5',
+      }),
+    ).getEmbeddingModel();
+
+    expect(createOpenAICompatible).toHaveBeenCalledWith(
+      expect.objectContaining({ baseURL: 'http://127.0.0.1:1234/v1' }),
+    );
+    const client = vi.mocked(createOpenAICompatible).mock.results.at(-1)!.value as {
+      textEmbeddingModel: ReturnType<typeof vi.fn>;
+    };
+    expect(client.textEmbeddingModel).toHaveBeenCalledWith('text-embedding-nomic-embed-text-v1.5');
+    expect(createOllama).not.toHaveBeenCalled();
   });
 
   test('healthCheck lists models with the key, spending no tokens', async () => {

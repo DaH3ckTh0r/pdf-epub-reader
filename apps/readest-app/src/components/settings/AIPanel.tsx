@@ -47,6 +47,9 @@ const AIPanel: React.FC = () => {
   const [anthropicModel, setAnthropicModel] = useState(
     aiSettings.anthropicModel ?? DEFAULT_AI_SETTINGS.anthropicModel ?? 'claude-opus-5-5',
   );
+  const [anthropicEmbeddingSource, setAnthropicEmbeddingSource] = useState<
+    NonNullable<AISettings['anthropicEmbeddingSource']>
+  >(aiSettings.anthropicEmbeddingSource ?? 'ollama');
 
   // ---- OpenRouter (OpenAI-compatible) state ----
   const [openrouterKey, setOpenrouterKey] = useState(aiSettings.openrouterApiKey ?? '');
@@ -207,6 +210,14 @@ const AIPanel: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [anthropicModel]);
 
+  useEffect(() => {
+    if (!isMounted.current) return;
+    if (anthropicEmbeddingSource !== (aiSettings.anthropicEmbeddingSource ?? 'ollama')) {
+      saveAiSetting('anthropicEmbeddingSource', anthropicEmbeddingSource);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [anthropicEmbeddingSource]);
+
   // ---- OpenRouter save effects ----
   useEffect(() => {
     if (!isMounted.current) return;
@@ -254,6 +265,7 @@ const AIPanel: React.FC = () => {
         ollamaEmbeddingModel,
         anthropicApiKey: anthropicKey,
         anthropicModel,
+        anthropicEmbeddingSource,
         openrouterApiKey: openrouterKey,
         openrouterBaseUrl: openrouterUrl,
         openrouterModel,
@@ -395,7 +407,7 @@ const AIPanel: React.FC = () => {
         <BoxedList
           title={_('Claude Configuration')}
           description={_(
-            'Chat with Claude using your own Anthropic API key. Anthropic has no embeddings service, so books are indexed with a local Ollama embedding model.',
+            'Chat with Claude using your own Anthropic API key. Anthropic has no embeddings service, so books are indexed with Ollama or an OpenAI-compatible server such as LM Studio.',
           )}
           className={disabledSection}
         >
@@ -437,27 +449,101 @@ const AIPanel: React.FC = () => {
             </select>
           </div>
           <div className='flex flex-col gap-2 pe-4 py-3'>
-            <SettingLabel>{_('Embeddings Server (Ollama)')}</SettingLabel>
-            <input
-              type='text'
-              className='input input-sm w-full'
-              value={ollamaUrl}
-              onChange={(e) => setOllamaUrl(e.target.value)}
-              placeholder='http://127.0.0.1:11434'
+            <SettingLabel>{_('Embeddings')}</SettingLabel>
+            <select
+              className='select select-sm bg-base-100 text-base-content w-full'
+              aria-label={_('Embeddings')}
+              value={anthropicEmbeddingSource}
+              onChange={(e) =>
+                setAnthropicEmbeddingSource(e.target.value as typeof anthropicEmbeddingSource)
+              }
               disabled={!enabled}
-            />
+            >
+              <option value='ollama'>{_('Ollama (Local)')}</option>
+              <option value='openai-compatible'>{_('LM Studio / OpenAI Compatible')}</option>
+            </select>
           </div>
-          <div className='flex flex-col gap-2 pe-4 py-3'>
-            <SettingLabel>{_('Embedding Model')}</SettingLabel>
-            <input
-              type='text'
-              className='input input-sm w-full'
-              value={ollamaEmbeddingModel}
-              onChange={(e) => setOllamaEmbeddingModel(e.target.value)}
-              placeholder='nomic-embed-text'
-              disabled={!enabled}
-            />
-          </div>
+          {anthropicEmbeddingSource === 'ollama' ? (
+            <>
+              <div className='flex flex-col gap-2 pe-4 py-3'>
+                <SettingLabel>{_('Embeddings Server (Ollama)')}</SettingLabel>
+                <input
+                  type='text'
+                  className='input input-sm w-full'
+                  value={ollamaUrl}
+                  onChange={(e) => setOllamaUrl(e.target.value)}
+                  placeholder='http://127.0.0.1:11434'
+                  disabled={!enabled}
+                />
+              </div>
+              <div className='flex flex-col gap-2 pe-4 py-3'>
+                <SettingLabel>{_('Embedding Model')}</SettingLabel>
+                <input
+                  type='text'
+                  className='input input-sm w-full'
+                  value={ollamaEmbeddingModel}
+                  onChange={(e) => setOllamaEmbeddingModel(e.target.value)}
+                  placeholder='nomic-embed-text'
+                  disabled={!enabled}
+                />
+              </div>
+            </>
+          ) : (
+            <>
+              <div className='flex flex-col gap-2 pe-4 py-3'>
+                <SettingLabel>{_('Embeddings Base URL')}</SettingLabel>
+                <input
+                  type='text'
+                  className='input input-sm w-full'
+                  value={openrouterUrl}
+                  onChange={(e) => setOpenrouterUrl(e.target.value)}
+                  placeholder='http://127.0.0.1:1234/v1'
+                  disabled={!enabled}
+                />
+                <div className='flex gap-2'>
+                  {OPENAI_COMPATIBLE_PRESETS.filter((p) => p.label !== 'OpenRouter').map(
+                    (preset) => (
+                      <button
+                        key={preset.url}
+                        type='button'
+                        className={clsx(
+                          'btn btn-xs eink-bordered',
+                          openrouterUrl === preset.url ? 'btn-contrast' : 'btn-ghost',
+                        )}
+                        onClick={() => setOpenrouterUrl(preset.url)}
+                        disabled={!enabled}
+                      >
+                        {preset.label}
+                      </button>
+                    ),
+                  )}
+                </div>
+              </div>
+              <div className='flex flex-col gap-2 pe-4 py-3'>
+                <SettingLabel>{_('Embeddings API Key')}</SettingLabel>
+                <input
+                  type='password'
+                  className='input input-sm w-full'
+                  value={openrouterKey}
+                  onChange={(e) => setOpenrouterKey(e.target.value)}
+                  placeholder={_('Not needed for local servers such as LM Studio')}
+                  disabled={!enabled}
+                  autoComplete='off'
+                />
+              </div>
+              <div className='flex flex-col gap-2 pe-4 py-3'>
+                <SettingLabel>{_('Embedding Model')}</SettingLabel>
+                <input
+                  type='text'
+                  className='input input-sm w-full'
+                  value={openrouterEmbeddingModel}
+                  onChange={(e) => setOpenrouterEmbeddingModel(e.target.value)}
+                  placeholder='text-embedding-nomic-embed-text-v1.5'
+                  disabled={!enabled}
+                />
+              </div>
+            </>
+          )}
         </BoxedList>
       )}
 

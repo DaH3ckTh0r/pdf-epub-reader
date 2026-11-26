@@ -6,6 +6,7 @@ import { BookIndexer } from '@/services/reedy/retrieval/BookIndexer';
 import { BookRetriever } from '@/services/reedy/retrieval/BookRetriever';
 import type { EmbeddingModel as ReedyEmbeddingModel } from '@/services/reedy/models/EmbeddingModel';
 import { buildLookupTool, createTurnState } from '@/services/reedy/tools/lookupPassage';
+import { embeddingModelIdFor } from '../embeddingSource';
 import {
   NoopReedyMetrics,
   ReedyMetrics,
@@ -228,18 +229,6 @@ function adaptEmbeddingModel(settings: AISettings): ReedyEmbeddingModel {
       return embeddings;
     },
   };
-}
-
-function embeddingModelIdFor(settings: AISettings): string {
-  switch (settings.provider) {
-    case 'ollama':
-      return settings.ollamaEmbeddingModel || 'nomic-embed-text';
-    // Claude takes its embeddings from Ollama (Anthropic has no embeddings API).
-    case 'anthropic':
-      return settings.ollamaEmbeddingModel || 'nomic-embed-text';
-    case 'openrouter':
-      return settings.openrouterEmbeddingModel || 'openai/text-embedding-3-small';
-  }
 }
 
 export { DEFAULT_TOP_K };

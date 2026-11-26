@@ -104,6 +104,19 @@ describe('createReedyModels — embedding routing', () => {
   });
 
   // Anthropic has no embeddings API: the Claude provider indexes with Ollama.
+  it('uses the OpenAI-compatible embedding model when Claude is set to take it from there', () => {
+    const { embedding } = createReedyModels(
+      settings({
+        provider: 'anthropic',
+        anthropicApiKey: 'k',
+        anthropicEmbeddingSource: 'openai-compatible',
+        openrouterEmbeddingModel: 'text-embedding-nomic-embed-text-v1.5',
+      }),
+    );
+    expect(embedding.id).toBe('text-embedding-nomic-embed-text-v1.5');
+    expect(embedding.batchSize).toBe(16);
+  });
+
   it('uses the Ollama embedding model and batch size for the Claude provider', () => {
     const { embedding } = createReedyModels(
       settings({ provider: 'anthropic', anthropicApiKey: 'k', ollamaEmbeddingModel: 'bge-m3' }),

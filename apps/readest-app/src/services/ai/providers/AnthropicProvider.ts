@@ -5,6 +5,8 @@ import { aiLogger } from '../logger';
 import { AI_TIMEOUTS } from '../utils/retry';
 import { getAIFetch } from '../utils/httpFetch';
 import { OllamaProvider } from './OllamaProvider';
+import { OpenRouterProvider } from './OpenRouterProvider';
+import { embeddingSourceFor } from '../embeddingSource';
 
 const ANTHROPIC_API = 'https://api.anthropic.com/v1';
 const DEFAULT_MODEL = 'claude-opus-5-5';
@@ -13,7 +15,8 @@ const DEFAULT_MODEL = 'claude-opus-5-5';
  * Claude through the Anthropic API, with the user's own API key.
  *
  * Chat goes to Claude; Anthropic has no embeddings API, so indexing a book
- * uses the local Ollama embedding model from the Ollama settings.
+ * uses Ollama or an OpenAI-compatible server such as LM Studio
+ * (`anthropicEmbeddingSource`), with that provider's settings.
  *
  * Like the other providers, HTTP goes through {@link getAIFetch}: in the Tauri
  * app that is the Rust HTTP transport, so no browser CORS applies.
@@ -44,7 +47,9 @@ export class AnthropicProvider implements AIProvider {
   }
 
   getEmbeddingModel(): EmbeddingModel {
-    return new OllamaProvider(this.settings).getEmbeddingModel();
+    return embeddingSourceFor(this.settings) === 'openai-compatible'
+      ? new OpenRouterProvider(this.settings).getEmbeddingModel()
+      : new OllamaProvider(this.settings).getEmbeddingModel();
   }
 
   async isAvailable(): Promise<boolean> {

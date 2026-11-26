@@ -1,5 +1,6 @@
 import { embed, embedMany } from 'ai';
 import { getAIProvider } from '@/services/ai/providers';
+import { embeddingModelIdFor, embeddingSourceFor } from '@/services/ai/embeddingSource';
 import type { AISettings } from '@/services/ai/types';
 import type { ChatModel } from './ChatModel';
 import type { EmbeddingModel } from './EmbeddingModel';
@@ -136,8 +137,8 @@ function adaptEmbeddingModel(
   id: string,
   settings: AISettings,
 ): EmbeddingModel {
-  // Ollama embeds in small batches; Claude's embeddings come from Ollama too.
-  const batchSize = settings.provider === 'ollama' || settings.provider === 'anthropic' ? 4 : 16;
+  // Ollama embeds in small batches (also when Claude takes its embeddings from it).
+  const batchSize = embeddingSourceFor(settings) === 'ollama' ? 4 : 16;
   let dim: number | null = null;
   return {
     id,
@@ -168,16 +169,4 @@ function adaptEmbeddingModel(
       return embeddings;
     },
   };
-}
-
-function embeddingModelIdFor(settings: AISettings): string {
-  switch (settings.provider) {
-    case 'ollama':
-      return settings.ollamaEmbeddingModel || 'nomic-embed-text';
-    // Claude takes its embeddings from Ollama (Anthropic has no embeddings API).
-    case 'anthropic':
-      return settings.ollamaEmbeddingModel || 'nomic-embed-text';
-    case 'openrouter':
-      return settings.openrouterEmbeddingModel || 'openai/text-embedding-3-small';
-  }
 }

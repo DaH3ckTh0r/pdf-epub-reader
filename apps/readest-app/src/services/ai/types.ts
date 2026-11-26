@@ -26,6 +26,9 @@ export interface AISettings {
   // embeddings API: indexing uses the Ollama embedding settings above.
   anthropicApiKey?: string;
   anthropicModel?: string;
+  // Where Claude's book embeddings come from: Ollama, or the OpenAI-compatible
+  // provider's base URL / key / embedding model (LM Studio, OpenAI, ...).
+  anthropicEmbeddingSource?: 'ollama' | 'openai-compatible';
 
   // OpenAI-compatible provider (OpenRouter, Together, Groq, vLLM, ...).
   // Default base URL is OpenRouter's, but any compatible endpoint works.
