@@ -1,4 +1,5 @@
 import type { LanguageModel, EmbeddingModel } from 'ai';
+import type { AssistantRoleId } from './roles';
 
 export type AIProviderName = 'ollama' | 'anthropic' | 'openrouter';
 
@@ -38,6 +39,8 @@ export interface AISettings {
   openrouterEmbeddingModel?: string;
 
   spoilerProtection: boolean;
+  /** Who the assistant is in the AI tab (default: Reading Companion). */
+  assistantRole?: AssistantRoleId;
   maxContextChunks: number;
   indexingMode: 'on-demand' | 'background';
 

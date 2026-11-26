@@ -34,6 +34,7 @@ import { Button } from '@/components/ui/button';
 import { Loader2Icon, BookOpenIcon } from 'lucide-react';
 import { Thread } from '@/components/assistant/Thread';
 import ModelPicker from './ModelPicker';
+import RolePicker from './RolePicker';
 import SessionBar from './SessionBar';
 import { createSessionHistoryAdapter } from './sessionHistory';
 
@@ -221,7 +222,10 @@ const ThreadWrapper = ({
       footer={
         <>
           <SessionBar bookHash={bookHash} />
-          <ModelPicker />
+          <div className='flex w-full items-center'>
+            <RolePicker />
+            <ModelPicker />
+          </div>
         </>
       }
     />

@@ -42,6 +42,7 @@ import { useReedyTurn } from './useReedyTurn';
 import { AgentThread } from './AgentThread';
 import { Composer } from './Composer';
 import { IndexingStatus, type IndexingPhase } from './IndexingStatus';
+import { withRole } from '@/services/ai/roles';
 
 export interface ReedyAssistantProps {
   appService: AppService;
@@ -205,7 +206,7 @@ export function ReedyAssistant({
     );
 
     const layers = [
-      createPolicyLayer(DEFAULT_POLICY),
+      createPolicyLayer(withRole(DEFAULT_POLICY, aiSettings.assistantRole)),
       // Use a tiny wrapper so the SkillLayer resolves the *current*
       // active skill each time the runtime rebuilds the prompt.
       ((): ReturnType<typeof createSkillLayer> => {
@@ -219,7 +220,7 @@ export function ReedyAssistant({
     ];
 
     return new AgentRuntime({ model: models.chat, tools: reg, layers });
-  }, [reedy, models.chat, models.embedding, bookHash, userId]);
+  }, [reedy, models.chat, models.embedding, bookHash, userId, aiSettings.assistantRole]);
 
   const messages = useReedyStore((s) => s.messages);
   const isRunning = useReedyStore((s) => s.isRunning);

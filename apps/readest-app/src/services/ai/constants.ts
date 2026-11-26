@@ -21,6 +21,7 @@ export const DEFAULT_AI_SETTINGS: AISettings = {
   openrouterEmbeddingModel: '',
 
   spoilerProtection: true,
+  assistantRole: 'companion',
   maxContextChunks: 10,
   indexingMode: 'on-demand',
   reedy: { enabled: false },

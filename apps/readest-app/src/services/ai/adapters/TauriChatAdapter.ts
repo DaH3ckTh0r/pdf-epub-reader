@@ -3,6 +3,7 @@ import type { ChatModelAdapter, ChatModelRunResult } from '@assistant-ui/react';
 import { getAIProvider } from '../providers';
 import { aiLogger } from '../logger';
 import { buildSystemPrompt } from '../prompts';
+import { withRole } from '../roles';
 import type { AISettings, ScoredChunk } from '../types';
 import type { RetrievalBackend } from './retrievalBackend';
 import type { ReedySourceStore } from './reedySourceStore';
@@ -94,7 +95,10 @@ export function createTauriAdapter(getOptions: () => TauriAdapterOptions): ChatM
             spoilerBoundPosition: settings.spoilerProtection ? currentPage : undefined,
           });
           const systemPrompt = withSummary(
-            buildReedySystemPrompt(bookTitle, authorName, currentPage),
+            withRole(
+              buildReedySystemPrompt(bookTitle, authorName, currentPage),
+              settings.assistantRole,
+            ),
             summary,
           );
           const result = streamText({
@@ -129,7 +133,7 @@ export function createTauriAdapter(getOptions: () => TauriAdapterOptions): ChatM
           }
 
           const systemPrompt = withSummary(
-            buildSystemPrompt(bookTitle, authorName, chunks, currentPage),
+            buildSystemPrompt(bookTitle, authorName, chunks, currentPage, settings.assistantRole),
             summary,
           );
 
