@@ -275,15 +275,6 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
               px-1.5 reserves the 6px each 44px halo extends past its 32px
               button, so the halos do not create a draggable scroll range. */}
           <div className='no-scrollbar flex h-full min-w-0 items-center gap-x-4 overflow-x-auto px-1.5 max-[350px]:gap-x-2'>
-            {/* Tablets keep the toggle top-left in every orientation, where
-                it sits on desktop, so it is not mistaken for Go to Library
-                (#7292). Phones are hidden by `sm:`; iPhone Duo keeps the
-                phone bars, whose TOC tab opens this sidebar (#5634). */}
-            {!isSideBarVisible && !(forceMobileLayout && isIPhoneDuo) && (
-              <div className='hidden sm:flex'>
-                <SidebarToggler bookKey={bookKey} />
-              </div>
-            )}
             <button
               title={_('Go to Library')}
               className='btn btn-ghost hidden h-8 min-h-8 w-8 p-0 sm:flex'
@@ -355,6 +346,15 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
         </div>
 
         <div className='header-tools-end bg-base-100 z-20 ms-auto flex h-full min-w-max items-center gap-x-4 ps-2 max-[350px]:gap-x-2'>
+          {/* The layout toggles, VS Code style: primary sidebar, panel,
+              secondary sidebar. Tablets show them as on desktop (#7292).
+              Phones are hidden by `sm:`; iPhone Duo keeps the phone bars,
+              whose TOC tab opens the sidebar (#5634). */}
+          {!(forceMobileLayout && isIPhoneDuo) && (
+            <div className='hidden sm:flex'>
+              <SidebarToggler bookKey={bookKey} />
+            </div>
+          )}
           <div className='hidden sm:flex'>
             <PanelToggler bookKey={bookKey} />
           </div>

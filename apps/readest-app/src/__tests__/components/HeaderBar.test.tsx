@@ -28,6 +28,7 @@ vi.mock('@/store/settingsStore', () => ({
   }),
 }));
 let isIPhoneDuo = false;
+let isSideBarVisible = false;
 vi.mock('@/store/themeStore', () => ({
   useThemeStore: () => ({
     isDarkMode: false,
@@ -37,7 +38,7 @@ vi.mock('@/store/themeStore', () => ({
   }),
 }));
 vi.mock('@/store/sidebarStore', () => ({
-  useSidebarStore: () => ({ isSideBarVisible: false, getIsSideBarVisible: () => false }),
+  useSidebarStore: () => ({ isSideBarVisible, getIsSideBarVisible: () => isSideBarVisible }),
 }));
 const setHoveredBookKey = vi.hoisted(() => vi.fn());
 vi.mock('@/store/readerStore', () => ({
@@ -78,7 +79,12 @@ vi.mock('@/app/reader/components/SidebarToggler', () => ({
   default: () => <button type='button'>sidebar-toggler</button>,
 }));
 vi.mock('@/app/reader/components/BookmarkToggler', () => ({ default: () => null }));
-vi.mock('@/app/reader/components/NotebookToggler', () => ({ default: () => null }));
+vi.mock('@/app/reader/components/PanelToggler', () => ({
+  default: () => <button type='button'>panel-toggler</button>,
+}));
+vi.mock('@/app/reader/components/NotebookToggler', () => ({
+  default: () => <button type='button'>notebook-toggler</button>,
+}));
 vi.mock('@/app/reader/components/TranslationToggler', () => ({ default: () => null }));
 vi.mock('@/app/reader/components/ViewMenu', () => ({ default: () => null }));
 vi.mock('@/app/reader/components/SyncInfoDialog', () => ({ default: () => null }));
@@ -119,10 +125,33 @@ afterEach(() => {
   setHoveredBookKey.mockReset();
   currentBookData = null;
   isIPhoneDuo = false;
+  isSideBarVisible = false;
 });
 
 describe('HeaderBar sidebar toggle', () => {
-  it('is shown on tablet portrait, top-left as on desktop (#7292)', () => {
+  // The layout toggles sit together at the top-right, VS Code style: primary
+  // sidebar, panel, secondary sidebar (the Notebook).
+  it('sits with the layout toggles, before the panel and the Notebook', () => {
+    useEnvMock.mockReturnValue({ envConfig: {}, appService: { isMobile: false } });
+    setViewport(1440, 900);
+    const { container } = renderHeader();
+    const end = container.querySelector('.header-tools-end')!;
+    const order = [...end.querySelectorAll('button')].map((b) => b.textContent);
+    expect(order.slice(0, 3)).toEqual(['sidebar-toggler', 'panel-toggler', 'notebook-toggler']);
+    expect(container.querySelector('.header-tools-start')!.textContent).not.toContain(
+      'sidebar-toggler',
+    );
+  });
+
+  it('stays in place while the sidebar is open, to close it again', () => {
+    useEnvMock.mockReturnValue({ envConfig: {}, appService: { isMobile: false } });
+    isSideBarVisible = true;
+    setViewport(1440, 900);
+    renderHeader();
+    expect(screen.getByText('sidebar-toggler')).toBeTruthy();
+  });
+
+  it('is shown on tablet portrait, as on desktop (#7292)', () => {
     setViewport(834, 1194);
     renderHeader();
     expect(screen.getByText('sidebar-toggler')).toBeTruthy();
