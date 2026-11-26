@@ -553,7 +553,7 @@ const controlPanelItems = [
   },
   {
     id: 'settings.control.copyToNotebook',
-    labelKey: _('Copy to Notebook'),
+    labelKey: _('Copy to Notes'),
     keywords: ['copy', 'notebook', 'annotation', 'excerpt'],
     section: 'Annotation Tools',
   },

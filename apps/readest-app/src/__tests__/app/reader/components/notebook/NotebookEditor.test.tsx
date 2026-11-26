@@ -30,7 +30,7 @@ describe('NotebookEditor', () => {
   it('renders a selectable, spellchecked raw Markdown editor as the blank state', () => {
     render(<NotebookEditor {...defaultProps} />);
 
-    const editor = screen.getByRole('textbox', { name: 'Notebook' });
+    const editor = screen.getByRole('textbox', { name: 'Notes' });
     expect(editor.getAttribute('placeholder')).toBe('Start writing about this book…');
     expect(editor.getAttribute('dir')).toBe('auto');
     expect(editor.getAttribute('spellcheck')).toBe('true');
@@ -41,7 +41,7 @@ describe('NotebookEditor', () => {
   it('updates the isolated document session while typing', () => {
     render(<NotebookEditor {...defaultProps} />);
 
-    fireEvent.change(screen.getByRole('textbox', { name: 'Notebook' }), {
+    fireEvent.change(screen.getByRole('textbox', { name: 'Notes' }), {
       target: { value: '# Reading notes' },
     });
 
@@ -54,7 +54,7 @@ describe('NotebookEditor', () => {
 
   it('waits until compositionend before validating IME input', () => {
     render(<NotebookEditor {...defaultProps} />);
-    const editor = screen.getByRole('textbox', { name: 'Notebook' });
+    const editor = screen.getByRole('textbox', { name: 'Notes' });
 
     fireEvent.compositionStart(editor);
     fireEvent.change(editor, { target: { value: '你' } });
@@ -66,7 +66,7 @@ describe('NotebookEditor', () => {
 
   it('flushes on the save shortcut and blur', () => {
     render(<NotebookEditor {...defaultProps} />);
-    const editor = screen.getByRole('textbox', { name: 'Notebook' });
+    const editor = screen.getByRole('textbox', { name: 'Notes' });
 
     fireEvent.keyDown(editor, { key: 'Enter', metaKey: true });
     fireEvent.blur(editor);
@@ -95,7 +95,7 @@ describe('NotebookEditor', () => {
     useNotebookDocumentStore.getState().hydrate('book', 'latest saved', 200, 'local draft');
     render(<NotebookEditor {...defaultProps} />);
 
-    expect((screen.getByRole('textbox', { name: 'Notebook' }) as HTMLTextAreaElement).value).toBe(
+    expect((screen.getByRole('textbox', { name: 'Notes' }) as HTMLTextAreaElement).value).toBe(
       'latest saved',
     );
     fireEvent.click(screen.getByRole('button', { name: 'Recover draft' }));
@@ -131,7 +131,7 @@ describe('NotebookEditor', () => {
     expect(screen.getAllByText('To be, or not to be')).toHaveLength(2);
     expect(
       screen
-        .getByRole('textbox', { name: 'Notebook' })
+        .getByRole('textbox', { name: 'Notes' })
         .compareDocumentPosition(screen.getByText('Excerpts')) & Node.DOCUMENT_POSITION_PRECEDING,
     ).toBeTruthy();
 

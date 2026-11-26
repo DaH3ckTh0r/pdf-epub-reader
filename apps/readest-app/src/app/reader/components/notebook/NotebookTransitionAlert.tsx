@@ -25,7 +25,7 @@ const NotebookTransitionAlert: React.FC<NotebookTransitionAlertProps> = ({
     >
       <div className='flex flex-col gap-1'>
         <h2 id='notebook-save-failed-title' className='text-base font-semibold'>
-          {_('Notebook could not be saved')}
+          {_('Notes could not be saved')}
         </h2>
         <p className='text-base-content/75 text-sm'>
           {_(

@@ -549,7 +549,7 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
               void writeTextToClipboard(content);
               eventDispatcher.dispatch('toast', {
                 type: 'info',
-                message: _('Notebook draft copied to clipboard'),
+                message: _('Notes draft copied to clipboard'),
                 timeout: 2000,
               });
             }}

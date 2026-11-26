@@ -25,7 +25,7 @@ const DEFAULT_SHORTCUTS = {
   },
   onToggleNotebook: {
     keys: ['n'],
-    description: _('Toggle Notebook'),
+    description: _('Toggle Study Panel'),
     section: 'General',
   },
   onTogglePanel: {

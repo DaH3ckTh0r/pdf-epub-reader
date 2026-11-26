@@ -764,8 +764,8 @@ export const DictionaryResultsHeader: React.FC<DictionaryResultsHeaderProps> = (
             <div className={slotClassName}>
               <button
                 type='button'
-                aria-label={_('Pin to Notebook')}
-                title={_('Pin to Notebook')}
+                aria-label={_('Pin to Study Panel')}
+                title={_('Pin to Study Panel')}
                 onClick={onPin}
                 className={iconButtonClassName}
               >

@@ -655,7 +655,7 @@ const ControlPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRes
           />
         )}
         <SettingsSwitchRow
-          label={_('Copy to Notebook')}
+          label={_('Copy to Notes')}
           checked={copyToNotebook}
           onChange={() => setCopyToNotebook(!copyToNotebook)}
           data-setting-id='settings.control.copyToNotebook'

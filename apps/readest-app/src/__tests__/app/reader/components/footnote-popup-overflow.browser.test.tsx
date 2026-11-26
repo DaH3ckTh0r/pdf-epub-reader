@@ -238,7 +238,7 @@ describe('footnote popup box (#5999)', () => {
     cell.style.position = 'absolute';
     cell.style.width = '260px';
     const notebookButton = document.createElement('button');
-    notebookButton.textContent = 'Unpin Notebook';
+    notebookButton.textContent = 'Unpin Study Panel';
     notebookButton.style.cssText = 'position:fixed;top:20px;left:270px;z-index:20;';
     const onUnpin = vi.fn();
     notebookButton.addEventListener('click', onUnpin);

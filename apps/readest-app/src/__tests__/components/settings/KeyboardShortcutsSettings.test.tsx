@@ -145,24 +145,24 @@ describe('KeyboardShortcutsSettings', () => {
   test('adds, replaces, and removes individual bindings of one action (#6600)', () => {
     render(<KeyboardShortcutsSettings onBack={vi.fn()} />);
 
-    fireEvent.click(screen.getByLabelText('Add: Toggle Notebook'));
-    expect(screen.getByLabelText('Toggle Notebook: Listening…')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Add: Toggle Study Panel'));
+    expect(screen.getByLabelText('Toggle Study Panel: Listening…')).toBeTruthy();
     fireEvent.keyDown(window, { key: 'O', shiftKey: true });
 
-    expect(screen.getByLabelText('Toggle Notebook: N')).toBeTruthy();
-    expect(screen.getByLabelText('Toggle Notebook: Shift+O')).toBeTruthy();
+    expect(screen.getByLabelText('Toggle Study Panel: N')).toBeTruthy();
+    expect(screen.getByLabelText('Toggle Study Panel: Shift+O')).toBeTruthy();
     expect(JSON.parse(localStorage.getItem('customShortcuts') ?? '{}')).toEqual({
       onToggleNotebook: ['n', 'shift+O'],
     });
 
-    fireEvent.click(screen.getByLabelText('Toggle Notebook: N'));
+    fireEvent.click(screen.getByLabelText('Toggle Study Panel: N'));
     fireEvent.keyDown(window, { key: 'm' });
     expect(JSON.parse(localStorage.getItem('customShortcuts') ?? '{}')).toEqual({
       onToggleNotebook: ['m', 'shift+O'],
     });
 
-    fireEvent.click(screen.getByLabelText('Remove: Toggle Notebook (Shift+O)'));
-    expect(screen.queryByLabelText('Toggle Notebook: Shift+O')).toBeNull();
+    fireEvent.click(screen.getByLabelText('Remove: Toggle Study Panel (Shift+O)'));
+    expect(screen.queryByLabelText('Toggle Study Panel: Shift+O')).toBeNull();
     expect(JSON.parse(localStorage.getItem('customShortcuts') ?? '{}')).toEqual({
       onToggleNotebook: ['m'],
     });

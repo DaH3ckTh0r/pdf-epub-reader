@@ -221,7 +221,7 @@ const Notebook: React.FC = () => {
           viewSettings?.isEink && 'border-base-content border-l',
         )}
         role='group'
-        aria-label={_('Notebook')}
+        aria-label={_('Study Panel')}
         dir={viewSettings?.rtl && languageDir === 'rtl' ? 'rtl' : 'ltr'}
         style={{
           width: isMobile ? '100%' : notebookWidth,
@@ -254,7 +254,7 @@ const Notebook: React.FC = () => {
           )}
           role='slider'
           tabIndex={0}
-          aria-label={_('Resize Notebook')}
+          aria-label={_('Resize Study Panel')}
           aria-orientation='horizontal'
           aria-valuenow={parseFloat(notebookWidth)}
           onMouseDown={handleDragStart}
@@ -266,7 +266,7 @@ const Notebook: React.FC = () => {
             <div
               role='slider'
               tabIndex={0}
-              aria-label={_('Resize Notebook')}
+              aria-label={_('Resize Study Panel')}
               aria-orientation='vertical'
               aria-valuenow={notebookHeight.current}
               className='drag-handle flex h-6 max-h-6 min-h-6 w-full cursor-row-resize items-center justify-center'

@@ -1651,7 +1651,7 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
     }
     eventDispatcher.dispatch('toast', {
       type: 'info',
-      message: _('Copied to Notebook'),
+      message: _('Copied to Notes'),
       className: 'whitespace-nowrap',
       timeout: 2000,
     });

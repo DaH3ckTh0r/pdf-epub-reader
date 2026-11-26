@@ -135,18 +135,18 @@ describe('Notebook resizing', () => {
 
     expect(flushNotebookDocument).toHaveBeenCalledWith('book-1');
     expect(useNotebookStore.getState().isNotebookVisible).toBe(false);
-    expect(screen.queryByRole('group', { name: 'Notebook' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Study Panel' })).toBeNull();
   });
 
   test('keeps an unpinned Notebook open while its width changes', () => {
     render(<Notebook />);
 
     act(() => useNotebookStore.getState().setNotebookVisible(true));
-    expect(screen.getByRole('group', { name: 'Notebook' })).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Study Panel' })).toBeTruthy();
 
     act(() => h.resize?.('35%'));
 
-    expect(screen.getByRole('group', { name: 'Notebook' })).toBeTruthy();
+    expect(screen.getByRole('group', { name: 'Study Panel' })).toBeTruthy();
     expect(useNotebookStore.getState().notebookWidth).toBe('35%');
   });
 });
@@ -172,7 +172,7 @@ describe('Notebook layout', () => {
     setWindow(innerWidth, innerHeight);
   });
 
-  const panel = () => screen.getByRole('group', { name: 'Notebook' });
+  const panel = () => screen.getByRole('group', { name: 'Study Panel' });
 
   test('pins beside the page on an iPad, as the sidebar does', () => {
     h.isMobile = true;
@@ -207,7 +207,7 @@ describe('Notebook layout', () => {
     try {
       render(<Notebook />);
 
-      expect(screen.queryByRole('group', { name: 'Notebook' })).toBeNull();
+      expect(screen.queryByRole('group', { name: 'Study Panel' })).toBeNull();
       expect(useNotebookStore.getState().isNotebookPinned).toBe(false);
     } finally {
       h.settings.globalReadSettings.isNotebookPinned = false;
@@ -221,14 +221,14 @@ describe('Notebook layout', () => {
     render(<Notebook />);
     act(() => useNotebookStore.getState().setNotebookVisible(true));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Pin Notebook' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pin Study Panel' }));
     expect(useNotebookStore.getState().isNotebookPinned).toBe(true);
     expect(panel()).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Unpin Notebook' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Unpin Study Panel' }));
     expect(useNotebookStore.getState().isNotebookPinned).toBe(false);
     expect(flushNotebookDocument).toHaveBeenCalledWith('book-1');
-    expect(screen.queryByRole('group', { name: 'Notebook' })).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Study Panel' })).toBeNull();
   });
 
   test('shows the Dictionary tab', () => {

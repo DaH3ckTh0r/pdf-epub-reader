@@ -39,7 +39,7 @@ export class ReaderPage extends BasePage {
     this.headerBar = page.locator('.header-bar').first();
     this.footerBar = page.locator('.footer-bar').first();
     this.sidebar = page.locator('[role="navigation"][aria-label="Sidebar"]');
-    this.notebook = page.locator('[role="group"][aria-label="Notebook"]');
+    this.notebook = page.locator('[role="group"][aria-label="Study Panel"]');
     this.tocItems = page.locator('.toc-list [role="treeitem"]');
     this.searchResults = page.locator('.search-results li[role="button"]');
     this.annotationPopup = page.locator('.selection-popup');

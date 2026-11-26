@@ -121,7 +121,7 @@ describe.each([
     const onPin = vi.fn();
     renderPopup(onPin);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Pin to Notebook' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pin to Study Panel' }));
 
     expect(onPin).toHaveBeenCalledWith({
       word: 'serendipity',
@@ -141,7 +141,7 @@ describe.each([
       fireEvent.click(link);
     });
     expect(title()).toBe('luck');
-    fireEvent.click(screen.getByRole('button', { name: 'Pin to Notebook' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Pin to Study Panel' }));
 
     expect(onPin).toHaveBeenCalledWith({
       word: 'luck',
@@ -181,7 +181,7 @@ describe('the Notebook Dictionary tab', () => {
   it('has no Pin to Notebook button of its own', () => {
     useDictionaryDockStore.getState().setLookup({ word: 'serendipity', lang: 'en' });
     render(<DictionaryView bookKey='book-1' />);
-    expect(screen.queryByRole('button', { name: 'Pin to Notebook' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Pin to Study Panel' })).toBeNull();
   });
 
   it('takes the lookups while it is on screen', () => {

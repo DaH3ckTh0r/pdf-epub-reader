@@ -47,7 +47,7 @@ const NotebookEditor: React.FC<NotebookEditorProps> = ({
     <div className='flex min-h-0 flex-1 flex-col gap-2 px-3 pb-2'>
       {session.status === 'recovery-choice' && (
         <div className='eink-bordered bg-base-100 rounded-lg border p-3 text-sm'>
-          <p>{_('Unsaved Notebook changes conflict with the latest saved version.')}</p>
+          <p>{_('Unsaved changes to your notes conflict with the latest saved version.')}</p>
           <div className='mt-2 flex justify-end gap-2' dir='ltr'>
             <button
               type='button'
@@ -119,7 +119,7 @@ const NotebookEditor: React.FC<NotebookEditorProps> = ({
             applyContent(value);
           }}
           placeholder={_('Start writing about this book…')}
-          ariaLabel={_('Notebook')}
+          ariaLabel={_('Notes')}
           className='h-full min-h-0 select-text overflow-y-auto text-start'
           spellCheck
           autoResize={false}
@@ -137,9 +137,9 @@ const NotebookEditor: React.FC<NotebookEditorProps> = ({
         </button>
         <span className='text-error flex-1'>
           {session.error === 'size-limit'
-            ? _('Notebook is too large to save. Copy or remove some text to continue.')
+            ? _('Notes are too large to save. Copy or remove some text to continue.')
             : !session.recoveryAvailable && session.revision > session.savedRevision
-              ? _('Notebook recovery is unavailable. Keep this book open until it saves.')
+              ? _('Notes recovery is unavailable. Keep this book open until it saves.')
               : ''}
         </span>
         <span role='status' aria-live='polite' className='text-base-content/60 ms-auto shrink-0'>

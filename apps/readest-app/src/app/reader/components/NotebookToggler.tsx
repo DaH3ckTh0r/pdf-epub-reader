@@ -42,7 +42,7 @@ const NotebookToggler: React.FC<NotebookTogglerProps> = ({ bookKey }) => {
         )
       }
       onClick={handleToggleSidebar}
-      label={_('Notebook')}
+      label={_('Study Panel')}
     ></Button>
   );
 };
