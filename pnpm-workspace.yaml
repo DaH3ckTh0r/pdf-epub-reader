@@ -1,8 +1,8 @@
 packages:
   - apps/*
-  - apps/readest-app/workers/send-email
-  - apps/readest-app/workers/iap-reconcile
-  - apps/readest-app/extensions/*
+  - apps/omnilector-app/workers/send-email
+  - apps/omnilector-app/workers/iap-reconcile
+  - apps/omnilector-app/extensions/*
   - packages/foliate-js
 
 allowBuilds:

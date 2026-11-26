@@ -7,8 +7,8 @@
 [submodule "packages/simplecc-wasm"]
 	path = packages/simplecc-wasm
 	url = https://github.com/readest/simplecc-wasm.git
-[submodule "apps/readest-app/src-tauri/plugins/tauri-plugin-turso"]
-	path = apps/readest-app/src-tauri/plugins/tauri-plugin-turso
+[submodule "apps/omnilector-app/src-tauri/plugins/tauri-plugin-turso"]
+	path = apps/omnilector-app/src-tauri/plugins/tauri-plugin-turso
 	url = https://github.com/readest/tauri-plugin-turso.git
 [submodule "packages/qcms"]
 	path = packages/qcms
@@ -16,6 +16,6 @@
 [submodule "packages/js-mdict"]
 	path = packages/js-mdict
 	url = https://github.com/readest/js-mdict.git
-[submodule "apps/readest-app/src-tauri/plugins/tauri-plugin-webview-upgrade"]
-	path = apps/readest-app/src-tauri/plugins/tauri-plugin-webview-upgrade
+[submodule "apps/omnilector-app/src-tauri/plugins/tauri-plugin-webview-upgrade"]
+	path = apps/omnilector-app/src-tauri/plugins/tauri-plugin-webview-upgrade
 	url = https://github.com/readest/tauri-plugin-webview-upgrade.git
