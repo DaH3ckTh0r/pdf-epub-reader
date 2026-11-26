@@ -8,16 +8,14 @@ import { useTrafficLight } from '@/hooks/useTrafficLight';
 import { useResponsiveSize } from '@/hooks/useResponsiveSize';
 import Dropdown from '@/components/Dropdown';
 import BookMenu from './BookMenu';
-import SidebarToggler from '../SidebarToggler';
 
 const SidebarHeader: React.FC<{
-  bookKey: string;
   isPinned: boolean;
   isSearchBarVisible: boolean;
   onClose: () => void;
   onTogglePin: () => void;
   onToggleSearchBar: () => void;
-}> = ({ bookKey, isPinned, isSearchBarVisible, onClose, onTogglePin, onToggleSearchBar }) => {
+}> = ({ isPinned, isSearchBarVisible, onClose, onTogglePin, onToggleSearchBar }) => {
   const _ = useTranslation();
   const headerRef = useRef<HTMLDivElement>(null);
   const { isTrafficLightVisible } = useTrafficLight(headerRef);
@@ -42,11 +40,6 @@ const SidebarHeader: React.FC<{
         >
           <MdArrowBackIosNew size={iconSize22} />
         </button>
-        {/* ms-1.5 matches the px-1.5 of the header bar's tool scroller, so the
-            toggler does not shift when the sidebar opens over it. */}
-        <div className='hidden sm:ms-1.5 sm:flex'>
-          <SidebarToggler bookKey={bookKey} />
-        </div>
       </div>
       <div className='flex min-w-24 max-w-32 items-center justify-between sm:size-[70%]'>
         <button
