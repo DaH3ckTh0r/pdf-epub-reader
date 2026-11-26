@@ -15,6 +15,10 @@ import { APP_NAME } from '@/services/brand';
  * title text (the macOS overlay title bar) — but window switchers and screen
  * readers announce it, so it has to name the open book to tell windows apart.
  */
+// Sent to the main window after another window saved changes to the library on
+// disk; each window has its own libraryStore, so main reloads from disk.
+export const RELOAD_LIBRARY_EVENT = 'reload-library';
+
 export const formatAppWindowTitle = (bookTitle?: string) => {
   const title = bookTitle?.trim();
   return title ? `${APP_NAME} - ${title}` : APP_NAME;

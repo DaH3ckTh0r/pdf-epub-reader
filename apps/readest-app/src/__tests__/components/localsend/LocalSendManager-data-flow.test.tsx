@@ -30,6 +30,7 @@ vi.mock('@tauri-apps/api/event', () => ({
     h.handlers.set(name, handler);
     return () => {};
   }),
+  emitTo: vi.fn(async () => {}),
 }));
 vi.mock('@/services/localsend/service', () => ({
   startLocalSend: vi.fn(async () => ({ running: true, alias: 'Test' })),
@@ -45,6 +46,9 @@ import { readFlowState } from '@/services/sync/dataFlow/log';
 import { LOCALSEND_EVENTS } from '@/services/localsend/types';
 import { useLocalSendStore } from '@/store/localsendStore';
 import { ingestFile } from '@/services/ingestService';
+import { emitTo } from '@tauri-apps/api/event';
+import { useLibraryStore } from '@/store/libraryStore';
+import { RELOAD_LIBRARY_EVENT } from '@/utils/window';
 
 const sendEnd = async (payload: Partial<SendEnd>, ownSend = true) => {
   await act(async () => {
@@ -127,6 +131,17 @@ describe('LocalSendManager data flow when receiving', () => {
     vi.spyOn(console, 'error').mockImplementation(() => {});
   });
   afterEach(() => cleanup());
+
+  it('tells the library window to reload once a received book is imported', async () => {
+    const updateBooks = vi.fn(async () => {});
+    useLibraryStore.setState({ updateBooks });
+    vi.mocked(ingestFile).mockResolvedValue({ hash: 'h', title: 'Dune' } as never);
+
+    await receive();
+
+    expect(updateBooks).toHaveBeenCalled();
+    expect(emitTo).toHaveBeenCalledWith('main', RELOAD_LIBRARY_EVENT);
+  });
 
   it('does not count a file that imported no book', async () => {
     vi.mocked(ingestFile).mockResolvedValue(null as never);
