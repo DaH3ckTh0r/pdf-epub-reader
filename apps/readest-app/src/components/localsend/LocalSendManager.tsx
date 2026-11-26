@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { impactFeedback } from '@tauri-apps/plugin-haptics';
+import { emitTo } from '@tauri-apps/api/event';
 import { useEnv } from '@/context/EnvContext';
 import { useAuth } from '@/context/AuthContext';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -44,6 +45,7 @@ import {
   type LocalSendDevice,
 } from '@/services/localsend/types';
 import { eventDispatcher } from '@/utils/event';
+import { RELOAD_LIBRARY_EVENT } from '@/utils/window';
 import { setMulticastLock } from '@/utils/bridge';
 import { resolveBookSendFile } from '@/services/localsend/bookFile';
 import {
@@ -67,6 +69,10 @@ const BOOK_RECEIVED = { connector: 'localsend', direction: 'pull', kind: 'books'
 const BOOK_SENT = { connector: 'localsend', direction: 'push', kind: 'books' } as const;
 
 const errorText = (err: unknown) => (err instanceof Error ? err.message : String(err));
+
+// The receiving window may be a reader window, whose libraryStore is separate
+// from the library (main) window's; tell main to pick the new book up from disk.
+const reloadMainLibrary = () => void emitTo('main', RELOAD_LIBRARY_EVENT).catch(() => {});
 
 /**
  * Background controller for the LocalSend integration. Mounted in the library
@@ -338,6 +344,7 @@ const LocalSendManager: React.FC = () => {
             }
             if (importedBooks.length === 0) throw new Error('No books imported from pack');
             await updateBooks(envConfig, importedBooks);
+            reloadMainLibrary();
             for (const { title } of importedBooks) {
               recordFlow({ ...BOOK_RECEIVED, bookTitle: title });
             }
@@ -365,7 +372,10 @@ const LocalSendManager: React.FC = () => {
             isLoggedIn: !!userRef.current,
           },
         );
-        if (book) await useLibraryStore.getState().updateBooks(envConfig, [book]);
+        if (book) {
+          await useLibraryStore.getState().updateBooks(envConfig, [book]);
+          reloadMainLibrary();
+        }
         recordFlow({
           ...BOOK_RECEIVED,
           bookTitle: book?.title ?? payload.fileName,

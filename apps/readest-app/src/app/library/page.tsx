@@ -86,6 +86,7 @@ import { useAndroidPickedBooks } from '@/hooks/useAndroidFilePicker';
 import { requestStoragePermission } from '@/utils/permission';
 import { SUPPORTED_BOOK_EXTS } from '@/services/constants';
 import {
+  RELOAD_LIBRARY_EVENT,
   tauriHandleClose,
   tauriHandleSetAlwaysOnTop,
   tauriHandleToggleFullScreen,
@@ -530,20 +531,24 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
   useEffect(() => {
     if (appService?.hasWindow) {
       const currentWebview = getCurrentWebview();
-      const unlisten = currentWebview.listen('close-reader-window', async () => {
-        // Reader windows are independent Tauri webviews with their own
-        // libraryStore instance — progress / readingStatus / move-to-front
-        // updates from the reader window do NOT propagate to this main
-        // window's store. Reload from disk so the library reflects the
-        // changes the reader just persisted.
+      // Reader windows are independent Tauri webviews with their own
+      // libraryStore instance — progress / readingStatus / move-to-front
+      // updates and books received there (LocalSend) do NOT propagate to this
+      // main window's store. Reload from disk so the library reflects the
+      // changes the other window just persisted.
+      const reloadFromDisk = async () => {
         const appService = await envConfig.getAppService();
         const settings = await appService.loadSettings();
         const library = await appService.loadLibraryBooks();
         setSettings(settings);
         setLibrary(library);
-      });
+      };
+      const unlisteners = [
+        currentWebview.listen('close-reader-window', reloadFromDisk),
+        currentWebview.listen(RELOAD_LIBRARY_EVENT, reloadFromDisk),
+      ];
       return () => {
-        unlisten.then((fn) => fn());
+        unlisteners.forEach((unlisten) => unlisten.then((fn) => fn()));
       };
     }
     return;
