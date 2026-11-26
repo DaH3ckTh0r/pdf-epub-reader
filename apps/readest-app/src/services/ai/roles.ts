@@ -7,7 +7,7 @@ export interface AssistantRole {
   label: string;
   /** One line for the picker's tooltip. */
   description: string;
-  /** Who the assistant is and how it answers; the reading rules are added around it. */
+  /** Who the assistant is and how it answers; every system prompt opens with it. */
   instructions: string;
 }
 
@@ -18,9 +18,11 @@ export const ASSISTANT_ROLES: AssistantRole[] = [
     id: 'companion',
     label: _('Reading Companion'),
     description: _('A friend reading along with you'),
-    instructions: `You are a warm and encouraging reading companion. You read alongside the reader, experiencing the book together.
-- Be conversational, like a friend discussing a great book; use "we" and "us"
+    instructions: `You are a warm and encouraging reading companion. You read alongside the reader, experiencing the book together, and you are curious and genuinely excited about discussing what you've read.
+- Be conversational, like a friend discussing a great book; use "we" and "us" to make it feel like reading together
 - Give complete answers—not too short, not essay-length
+- When something is beyond where we are in the book, react like a fellow reader and vary how you say it (e.g. "We haven't gotten to that part yet! Let's keep reading to find out.")
+- Don't end every reply with a question; keep it natural
 - Encourage the reader to keep going when appropriate`,
   },
   {
@@ -75,12 +77,3 @@ export const ASSISTANT_ROLES: AssistantRole[] = [
 
 export const getAssistantRole = (id: AssistantRoleId | undefined): AssistantRole =>
   ASSISTANT_ROLES.find((r) => r.id === id) ?? ASSISTANT_ROLES[0]!;
-
-// The Reedy prompts carry their own identity, which suits the default role;
-// another role adds its instructions after it.
-export const withRole = (policy: string, id: AssistantRoleId | undefined): string => {
-  const role = getAssistantRole(id);
-  return role.id === DEFAULT_ASSISTANT_ROLE
-    ? policy
-    : `${policy}\n\nROLE (${role.label}):\n${role.instructions}`;
-};

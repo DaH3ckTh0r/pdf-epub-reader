@@ -4,7 +4,7 @@ import type { Tool } from 'ai';
 import type { RetrievalBackend } from '@/services/ai/adapters/retrievalBackend';
 import { ReedySourceStore } from '@/services/ai/adapters/reedySourceStore';
 import { DEFAULT_AI_SETTINGS } from '@/services/ai/constants';
-import type { AssistantRoleId } from '@/services/ai/roles';
+import { ASSISTANT_ROLES, getAssistantRole, type AssistantRoleId } from '@/services/ai/roles';
 
 const streamTextMock = vi.fn();
 
@@ -58,19 +58,28 @@ beforeEach(() => {
   }));
 });
 
-// The role picked in the AI tab shapes every answer, on both chat paths.
+// The role picked in the AI tab is the assistant's only identity, on both
+// chat paths; each path keeps its own rules after it.
 describe('TauriChatAdapter roles', () => {
-  it.each(['legacy-idb', 'reedy'] as const)('answers in the chosen role (%s)', async (kind) => {
-    expect(await systemFor(kind, 'socratic')).toContain('You are a Socratic guide');
-    expect(await systemFor(kind, 'teacher')).toContain('You are a patient teacher');
+  describe.each(ASSISTANT_ROLES.map((r) => r.id))('%s', (role) => {
+    it.each([
+      'legacy-idb',
+      'reedy',
+    ] as const)('opens the system prompt with the role (%s)', async (kind) => {
+      const system = await systemFor(kind, role);
+
+      expect(system).toContain(getAssistantRole(role).instructions);
+      for (const other of ASSISTANT_ROLES.filter((r) => r.id !== role)) {
+        expect(system).not.toContain(other.instructions.split('\n')[0]);
+      }
+      expect(system).not.toMatch(/You are \**(Readest|Reedy)/);
+    });
   });
 
-  it.each([
-    'legacy-idb',
-    'reedy',
-  ] as const)('keeps the default prompt with no role set (%s)', async (kind) => {
-    const system = await systemFor(kind);
-    expect(system).not.toContain('ROLE (');
-    expect(system).not.toContain('You are a Socratic guide');
+  it('keeps the lookup tool rules on the Reedy path', async () => {
+    const system = await systemFor('reedy', 'teacher');
+
+    expect(system).toContain('You have a `lookupPassage` tool');
+    expect(system).toContain('The user is reading "Title"');
   });
 });

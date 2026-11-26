@@ -23,7 +23,7 @@ import {
   type ReadingContextSnapshot,
 } from '../tools/builtins';
 import {
-  DEFAULT_POLICY,
+  buildAgentPolicy,
   createBookMemoryLayer,
   createPolicyLayer,
   createReadingLayer,
@@ -42,7 +42,6 @@ import { useReedyTurn } from './useReedyTurn';
 import { AgentThread } from './AgentThread';
 import { Composer } from './Composer';
 import { IndexingStatus, type IndexingPhase } from './IndexingStatus';
-import { withRole } from '@/services/ai/roles';
 
 export interface ReedyAssistantProps {
   appService: AppService;
@@ -206,7 +205,7 @@ export function ReedyAssistant({
     );
 
     const layers = [
-      createPolicyLayer(withRole(DEFAULT_POLICY, aiSettings.assistantRole)),
+      createPolicyLayer(buildAgentPolicy(aiSettings.assistantRole)),
       // Use a tiny wrapper so the SkillLayer resolves the *current*
       // active skill each time the runtime rebuilds the prompt.
       ((): ReturnType<typeof createSkillLayer> => {

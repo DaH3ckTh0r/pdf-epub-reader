@@ -3,7 +3,7 @@ import type { ChatModelAdapter, ChatModelRunResult } from '@assistant-ui/react';
 import { getAIProvider } from '../providers';
 import { aiLogger } from '../logger';
 import { buildSystemPrompt } from '../prompts';
-import { withRole } from '../roles';
+import { getAssistantRole, type AssistantRoleId } from '../roles';
 import type { AISettings, ScoredChunk } from '../types';
 import type { RetrievalBackend } from './retrievalBackend';
 import type { ReedySourceStore } from './reedySourceStore';
@@ -95,10 +95,7 @@ export function createTauriAdapter(getOptions: () => TauriAdapterOptions): ChatM
             spoilerBoundPosition: settings.spoilerProtection ? currentPage : undefined,
           });
           const systemPrompt = withSummary(
-            withRole(
-              buildReedySystemPrompt(bookTitle, authorName, currentPage),
-              settings.assistantRole,
-            ),
+            buildReedySystemPrompt(settings.assistantRole, bookTitle, authorName),
             summary,
           );
           const result = streamText({
@@ -179,11 +176,13 @@ export function createTauriAdapter(getOptions: () => TauriAdapterOptions): ChatM
 }
 
 function buildReedySystemPrompt(
+  roleId: AssistantRoleId | undefined,
   bookTitle: string,
   authorName: string,
-  _currentPage: number,
 ): string {
-  return `You are Reedy, an AI reading assistant. The user is reading "${bookTitle}"${authorName ? ` by ${authorName}` : ''}.
+  return `${getAssistantRole(roleId).instructions}
+
+The user is reading "${bookTitle}"${authorName ? ` by ${authorName}` : ''}.
 
 You have a \`lookupPassage\` tool that searches the user's book by query and returns passages with CFI anchors. Call it whenever the user asks about book content.
 

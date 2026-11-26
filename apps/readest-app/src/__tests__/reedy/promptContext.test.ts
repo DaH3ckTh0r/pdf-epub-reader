@@ -2,7 +2,7 @@
 import { describe, it, expect } from 'vitest';
 import { z } from 'zod';
 import {
-  DEFAULT_POLICY,
+  buildAgentPolicy,
   buildPromptContext,
   createBookMemoryLayer,
   createPolicyLayer,
@@ -69,8 +69,8 @@ describe('tokenBudget', () => {
 
 describe('PolicyLayer + SkillLayer (non-expendable)', () => {
   it('PolicyLayer always renders the provided policy', () => {
-    const layer = createPolicyLayer(DEFAULT_POLICY);
-    expect(layer.render()).toContain('Reedy');
+    const layer = createPolicyLayer(buildAgentPolicy('teacher'));
+    expect(layer.render()).toContain('You are a patient teacher');
     expect(layer.expendable).toBe(false);
   });
 
