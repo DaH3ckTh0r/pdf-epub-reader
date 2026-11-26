@@ -93,6 +93,28 @@ describe('AIPanel providers', () => {
     );
   });
 
+  // /v1/models does not say which models embed; picking a chat model such as
+  // phi-4 makes LM Studio answer "No models loaded" when the book is indexed.
+  it('lists embedding models first in the embedding picker', async () => {
+    vi.mocked(fetchOpenRouterModels).mockResolvedValueOnce([
+      { id: 'microsoft/phi-4' },
+      { id: 'text-embedding-nomic-embed-text-v1.5' },
+      { id: 'qwen/qwen3.5-9b' },
+      { id: 'BAAI/bge-m3' },
+    ]);
+    renderPanel({ provider: 'openrouter', openrouterBaseUrl: 'http://127.0.0.1:1234/v1' });
+
+    const picker = await screen.findByLabelText('Embedding Model');
+    const groups = [...picker.querySelectorAll('optgroup')].map((g) => ({
+      label: g.label,
+      ids: [...g.querySelectorAll('option')].map((o) => o.value),
+    }));
+    expect(groups).toEqual([
+      { label: 'Embedding models', ids: ['BAAI/bge-m3', 'text-embedding-nomic-embed-text-v1.5'] },
+      { label: 'Other models', ids: ['microsoft/phi-4', 'qwen/qwen3.5-9b'] },
+    ]);
+  });
+
   it('fills in the OpenAI endpoint from its preset', () => {
     renderPanel({ provider: 'openrouter' });
 

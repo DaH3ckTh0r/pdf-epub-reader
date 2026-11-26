@@ -18,6 +18,9 @@ import { BoxedList, SettingLabel, SettingsRow, SettingsSwitchRow } from './primi
 
 type ConnectionStatus = 'idle' | 'testing' | 'success' | 'error';
 
+// OpenAI-compatible /models listings do not tag embedding models; go by name.
+const isLikelyEmbeddingModel = (id: string) => /embed|bge|(^|[/-])e5-|gte-|minilm|nomic/i.test(id);
+
 const OPENAI_COMPATIBLE_PRESETS = [
   { label: 'OpenAI', url: 'https://api.openai.com/v1' },
   { label: 'OpenRouter', url: 'https://openrouter.ai/api/v1' },
@@ -677,16 +680,32 @@ const AIPanel: React.FC = () => {
             {openrouterModels.length > 0 ? (
               <select
                 className='select select-sm bg-base-100 text-base-content w-full'
+                aria-label={_('Embedding Model')}
                 value={openrouterEmbeddingModel}
                 onChange={(e) => setOpenrouterEmbeddingModel(e.target.value)}
                 disabled={!enabled}
               >
                 <option value=''>{_('None (disable RAG)')}</option>
-                {openrouterModels.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name ? `${m.name} (${m.id})` : m.id}
-                  </option>
-                ))}
+                {/* /models does not say which models embed: likely embedding
+                    models come first, so a chat model is not picked by
+                    mistake (LM Studio then answers "No models loaded"). */}
+                {[
+                  { label: _('Embedding models'), embedding: true },
+                  { label: _('Other models'), embedding: false },
+                ].map((group) => {
+                  const models = openrouterModels.filter(
+                    (m) => isLikelyEmbeddingModel(m.id) === group.embedding,
+                  );
+                  return models.length > 0 ? (
+                    <optgroup key={group.label} label={group.label}>
+                      {models.map((m) => (
+                        <option key={m.id} value={m.id}>
+                          {m.name ? `${m.name} (${m.id})` : m.id}
+                        </option>
+                      ))}
+                    </optgroup>
+                  ) : null;
+                })}
               </select>
             ) : (
               <input
