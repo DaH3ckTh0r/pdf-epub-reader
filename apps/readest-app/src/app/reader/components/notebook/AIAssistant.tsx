@@ -35,6 +35,7 @@ import type { ReadingContextSnapshot } from '@/services/reedy/tools/builtins/typ
 import { Button } from '@/components/ui/button';
 import { Loader2Icon, BookOpenIcon } from 'lucide-react';
 import { Thread } from '@/components/assistant/Thread';
+import ModelPicker from './ModelPicker';
 
 // Helper function to convert AIMessage array to ExportedMessageRepository format
 // Each message needs to be wrapped with { message, parentId } structure
@@ -275,6 +276,7 @@ const ThreadWrapper = ({
       onResetIndex={onResetIndex}
       isLoadingHistory={isLoadingHistory}
       hasActiveConversation={hasActiveConversation}
+      footer={<ModelPicker />}
     />
   );
 };

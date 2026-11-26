@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, type FC } from 'react';
+import { useEffect, useRef, type FC, type ReactNode } from 'react';
 import {
   ActionBarPrimitive,
   AssistantIf,
@@ -44,6 +44,8 @@ interface ThreadProps {
   onResetIndex?: () => void;
   isLoadingHistory?: boolean;
   hasActiveConversation?: boolean;
+  /** Rendered under the composer, e.g. the host's model picker. */
+  footer?: ReactNode;
 }
 
 const LoadingOverlay: FC<{ isVisible: boolean }> = ({ isVisible }) => {
@@ -108,6 +110,7 @@ export const Thread: FC<ThreadProps> = ({
   onResetIndex,
   isLoadingHistory = false,
   hasActiveConversation = false,
+  footer,
 }) => {
   const viewportRef = useRef<HTMLDivElement>(null);
   const isInitialMount = useRef(true);
@@ -175,6 +178,7 @@ export const Thread: FC<ThreadProps> = ({
               Get answers based on the book content
             </p>
             <Composer onClear={onClear} onResetIndex={onResetIndex} />
+            {footer}
           </div>
         </ThreadPrimitive.Empty>
       )}
@@ -213,6 +217,7 @@ export const Thread: FC<ThreadProps> = ({
         </div>
 
         <Composer onClear={onClear} onResetIndex={onResetIndex} />
+        {footer}
       </AssistantIf>
     </ThreadPrimitive.Root>
   );

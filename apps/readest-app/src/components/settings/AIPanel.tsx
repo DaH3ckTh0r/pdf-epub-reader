@@ -11,15 +11,13 @@ import {
   type OpenRouterModelInfo,
 } from '@/services/ai/providers/OpenRouterProvider';
 import { ANTHROPIC_MODELS, DEFAULT_AI_SETTINGS } from '@/services/ai/constants';
+import { isLikelyEmbeddingModel } from '@/services/ai/embeddingSource';
 import type { AISettings, AIProviderName } from '@/services/ai/types';
 import { exportReedyMetricsBundle } from '@/services/reedy/instrumentation';
 import { isTauriAppPlatform } from '@/services/environment';
 import { BoxedList, SettingLabel, SettingsRow, SettingsSwitchRow } from './primitives';
 
 type ConnectionStatus = 'idle' | 'testing' | 'success' | 'error';
-
-// OpenAI-compatible /models listings do not tag embedding models; go by name.
-const isLikelyEmbeddingModel = (id: string) => /embed|bge|(^|[/-])e5-|gte-|minilm|nomic/i.test(id);
 
 const OPENAI_COMPATIBLE_PRESETS = [
   { label: 'OpenAI', url: 'https://api.openai.com/v1' },
