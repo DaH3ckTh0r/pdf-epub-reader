@@ -13,9 +13,8 @@ const DEFAULT_EMBEDDING_MODEL = 'openai/text-embedding-3-small';
  * Provider for any OpenAI-compatible /v1/chat/completions endpoint, with
  * OpenRouter as the default. Users supply their own API key and base URL.
  *
- * Distinct from `AIGatewayProvider` (which is bound to Vercel AI Gateway's
- * proprietary protocol) — this one targets the OpenAI REST schema and so
- * works with OpenRouter, Together, Groq, vLLM, LiteLLM, OpenAI itself, etc.
+ * It targets the OpenAI REST schema and so works with OpenRouter, Together,
+ * Groq, vLLM, LiteLLM, OpenAI itself, etc.
  *
  * Transport: every outbound HTTP call from this provider is routed through
  * {@link getAIFetch} so that in the Tauri app it goes via the Rust

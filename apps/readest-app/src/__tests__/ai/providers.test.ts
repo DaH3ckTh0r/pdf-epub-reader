@@ -25,6 +25,12 @@ vi.mock('ai-sdk-ollama', () => ({
   }),
 }));
 
+// mock @ai-sdk/anthropic: the client is a function of the model id.
+const anthropicClient = vi.hoisted(() => vi.fn((modelId: string) => ({ modelId })));
+vi.mock('@ai-sdk/anthropic', () => ({
+  createAnthropic: vi.fn(() => anthropicClient),
+}));
+
 // mock @ai-sdk/openai-compatible so OpenRouterProvider can be constructed
 // without going over the network during unit tests.
 vi.mock('@ai-sdk/openai-compatible', () => ({
@@ -35,7 +41,9 @@ vi.mock('@ai-sdk/openai-compatible', () => ({
 }));
 
 import { OllamaProvider } from '@/services/ai/providers/OllamaProvider';
-import { AIGatewayProvider } from '@/services/ai/providers/AIGatewayProvider';
+import { AnthropicProvider } from '@/services/ai/providers/AnthropicProvider';
+import { createOllama } from 'ai-sdk-ollama';
+import { createAnthropic } from '@ai-sdk/anthropic';
 import { OpenRouterProvider } from '@/services/ai/providers/OpenRouterProvider';
 import { getAIProvider } from '@/services/ai/providers';
 import type { AISettings } from '@/services/ai/types';
@@ -110,65 +118,75 @@ describe('OllamaProvider', () => {
   });
 });
 
-describe('AIGatewayProvider', () => {
-  test('should throw if no API key', () => {
-    const settings: AISettings = { ...DEFAULT_AI_SETTINGS, enabled: true, provider: 'ai-gateway' };
-
-    expect(() => new AIGatewayProvider(settings)).toThrow('API key required');
+describe('AnthropicProvider', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
   });
 
-  test('should create provider with API key', () => {
-    const settings: AISettings = {
-      ...DEFAULT_AI_SETTINGS,
-      enabled: true,
-      provider: 'ai-gateway',
-      aiGatewayApiKey: 'test-key',
-    };
-    const provider = new AIGatewayProvider(settings);
+  const claude = (overrides: Partial<AISettings> = {}): AISettings => ({
+    ...DEFAULT_AI_SETTINGS,
+    enabled: true,
+    provider: 'anthropic',
+    anthropicApiKey: 'sk-ant-test',
+    ...overrides,
+  });
 
-    expect(provider.id).toBe('ai-gateway');
-    expect(provider.name).toBe('AI Gateway (Cloud)');
+  test('throws without an API key', () => {
+    expect(() => new AnthropicProvider(claude({ anthropicApiKey: '' }))).toThrow(
+      'Anthropic API key required',
+    );
+  });
+
+  test('is a keyed provider named Claude', () => {
+    const provider = new AnthropicProvider(claude());
+    expect(provider.id).toBe('anthropic');
+    expect(provider.name).toBe('Claude (Anthropic)');
     expect(provider.requiresAuth).toBe(true);
+    expect(createAnthropic).toHaveBeenCalledWith(
+      expect.objectContaining({ apiKey: 'sk-ant-test' }),
+    );
   });
 
-  test('isAvailable should return true if key exists', async () => {
-    const settings: AISettings = {
-      ...DEFAULT_AI_SETTINGS,
-      enabled: true,
-      provider: 'ai-gateway',
-      aiGatewayApiKey: 'test-key',
-    };
-    const provider = new AIGatewayProvider(settings);
+  test('chats with Claude Opus 5.5 unless another model is chosen', () => {
+    expect(new AnthropicProvider(claude()).getModel()).toEqual({ modelId: 'claude-opus-5-5' });
+    expect(
+      new AnthropicProvider(claude({ anthropicModel: 'claude-haiku-5-5' })).getModel(),
+    ).toEqual({ modelId: 'claude-haiku-5-5' });
+  });
 
-    const result = await provider.isAvailable();
+  // Anthropic has no embeddings API: indexing a book uses the local Ollama
+  // embedding model from the Ollama settings.
+  test('takes embeddings from the Ollama settings', () => {
+    new AnthropicProvider(
+      claude({ ollamaBaseUrl: 'http://10.0.0.5:11434', ollamaEmbeddingModel: 'bge-m3' }),
+    ).getEmbeddingModel();
+
+    expect(createOllama).toHaveBeenCalledWith(
+      expect.objectContaining({ baseURL: 'http://10.0.0.5:11434' }),
+    );
+    const ollama = vi.mocked(createOllama).mock.results.at(-1)!.value as {
+      embeddingModel: ReturnType<typeof vi.fn>;
+    };
+    expect(ollama.embeddingModel).toHaveBeenCalledWith('bge-m3');
+  });
+
+  test('healthCheck lists models with the key, spending no tokens', async () => {
+    mockFetch.mockResolvedValueOnce({ ok: true });
+    const result = await new AnthropicProvider(claude()).healthCheck();
+
     expect(result).toBe(true);
+    expect(mockFetch).toHaveBeenCalledWith(
+      'https://api.anthropic.com/v1/models',
+      expect.objectContaining({
+        method: 'GET',
+        headers: expect.objectContaining({ 'x-api-key': 'sk-ant-test' }),
+      }),
+    );
   });
 
-  test('isAvailable should return false if key does not exist', async () => {
-    const settings: AISettings = {
-      ...DEFAULT_AI_SETTINGS,
-      enabled: true,
-      provider: 'ai-gateway',
-      aiGatewayApiKey: '',
-    };
-
-    // provider throws on construction if no key, so we test via getAIProvider fallback
-    expect(() => new AIGatewayProvider(settings)).toThrow('API key required');
-  });
-
-  test('healthCheck should return false if key does not exist', async () => {
-    const settings: AISettings = {
-      ...DEFAULT_AI_SETTINGS,
-      enabled: true,
-      provider: 'ai-gateway',
-      aiGatewayApiKey: 'valid-key',
-    };
-    const provider = new AIGatewayProvider(settings);
-
-    // override key after construction to simulate missing key check in healthCheck
-    (provider as unknown as { settings: AISettings }).settings.aiGatewayApiKey = '';
-    const result = await provider.healthCheck();
-    expect(result).toBe(false);
+  test('healthCheck fails on a rejected key', async () => {
+    mockFetch.mockResolvedValueOnce({ ok: false, status: 401 });
+    expect(await new AnthropicProvider(claude()).healthCheck()).toBe(false);
   });
 });
 
@@ -267,16 +285,24 @@ describe('getAIProvider', () => {
     expect(provider.id).toBe('ollama');
   });
 
-  test('should return AIGatewayProvider for ai-gateway', () => {
+  test('should return AnthropicProvider for anthropic', () => {
     const settings: AISettings = {
       ...DEFAULT_AI_SETTINGS,
       enabled: true,
-      provider: 'ai-gateway',
-      aiGatewayApiKey: 'test-key',
+      provider: 'anthropic',
+      anthropicApiKey: 'sk-ant-test',
     };
-    const provider = getAIProvider(settings);
+    expect(getAIProvider(settings).id).toBe('anthropic');
+  });
 
-    expect(provider.id).toBe('ai-gateway');
+  test('getAIProvider throws when Claude has no API key', () => {
+    const settings: AISettings = { ...DEFAULT_AI_SETTINGS, enabled: true, provider: 'anthropic' };
+    expect(() => getAIProvider(settings)).toThrow('API key required for Claude');
+  });
+
+  test('no longer knows the removed AI Gateway provider', () => {
+    const settings = { ...DEFAULT_AI_SETTINGS, provider: 'ai-gateway' as unknown } as AISettings;
+    expect(() => getAIProvider(settings)).toThrow('Unknown provider');
   });
 
   test('should return OpenRouterProvider for openrouter', () => {

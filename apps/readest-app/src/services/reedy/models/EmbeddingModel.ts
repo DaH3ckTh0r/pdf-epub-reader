@@ -3,7 +3,7 @@
  *
  * MVP scope: just enough surface for BookIndexer and BookRetriever to drive
  * indexing + query embedding. The actual provider plumbing (Ollama,
- * AIGateway, OpenRouter, ...) lives in `src/services/ai/` and is adapted to
+ * Anthropic, OpenRouter, ...) lives in `src/services/ai/` and is adapted to
  * this interface by the M1.7 ReedyBackend so we don't have to re-implement
  * provider transports here.
  */
@@ -14,7 +14,7 @@ export interface EmbeddingModel {
   readonly dim: number;
   /**
    * Batch size hint for indexing. Ollama and local engines typically prefer
-   * small batches (4); hosted providers (AIGateway, OpenAI) accept larger
+   * small batches (4); hosted providers (OpenAI, OpenRouter) accept larger
    * batches (16+). BookIndexer respects this; embedding-time backpressure is
    * the model's responsibility.
    */

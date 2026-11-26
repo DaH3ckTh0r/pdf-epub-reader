@@ -1,6 +1,6 @@
 import type { LanguageModel, EmbeddingModel } from 'ai';
 
-export type AIProviderName = 'ollama' | 'ai-gateway' | 'openrouter';
+export type AIProviderName = 'ollama' | 'anthropic' | 'openrouter';
 
 export interface AIProvider {
   id: AIProviderName;
@@ -22,10 +22,10 @@ export interface AISettings {
   ollamaModel: string;
   ollamaEmbeddingModel: string;
 
-  aiGatewayApiKey?: string;
-  aiGatewayModel?: string;
-  aiGatewayCustomModel?: string;
-  aiGatewayEmbeddingModel?: string;
+  // Claude through the Anthropic API, with the user's own key. Anthropic has no
+  // embeddings API: indexing uses the Ollama embedding settings above.
+  anthropicApiKey?: string;
+  anthropicModel?: string;
 
   // OpenAI-compatible provider (OpenRouter, Together, Groq, vLLM, ...).
   // Default base URL is OpenRouter's, but any compatible endpoint works.

@@ -135,7 +135,7 @@ export const BACKUP_SETTINGS_CREDENTIAL_FIELDS = [
   // unencrypted backup zips unless the user opts into including credentials.
   's3.accessKeyId',
   's3.secretAccessKey',
-  'aiSettings.aiGatewayApiKey',
+  'aiSettings.anthropicApiKey',
   'aiSettings.openrouterApiKey',
 ] as const;
 

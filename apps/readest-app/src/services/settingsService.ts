@@ -27,6 +27,7 @@ import {
   DEFAULT_VIEW_SETTINGS_CONFIG,
 } from './constants';
 import { DEFAULT_AI_SETTINGS } from './ai/constants';
+import type { AISettings } from './ai/types';
 import { getTargetLang, isCJKEnv } from '@/utils/misc';
 import { safeLoadJSON, safeSaveJSON } from './persistence';
 import { ensureDeviceIdentity } from './deviceIdentity';
@@ -123,6 +124,17 @@ export function migrateLibraryThenSort(settings: SystemSettings): void {
   delete legacy.librarySortBy2;
 }
 
+// The AI Gateway provider was removed: it went through a server route the
+// native app does not ship. Settings saved with it load onto the default
+// provider, and its key and model fields are dropped.
+export function migrateRemovedAIGateway(ai: AISettings): void {
+  const legacy = ai as AISettings & Record<string, unknown>;
+  if ((legacy.provider as string) === 'ai-gateway') ai.provider = DEFAULT_AI_SETTINGS.provider;
+  for (const key of Object.keys(legacy)) {
+    if (key.startsWith('aiGateway')) delete legacy[key];
+  }
+}
+
 export async function loadSettings(ctx: Context): Promise<SystemSettings> {
   const defaultSettings: SystemSettings = {
     ...DEFAULT_SYSTEM_SETTINGS,
@@ -167,6 +179,7 @@ export async function loadSettings(ctx: Context): Promise<SystemSettings> {
     ...DEFAULT_AI_SETTINGS,
     ...settings.aiSettings,
   };
+  migrateRemovedAIGateway(settings.aiSettings);
 
   settings.localBooksDir = await ctx.fs.getPrefix('Books');
 

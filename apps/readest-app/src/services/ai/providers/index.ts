@@ -1,19 +1,19 @@
 import { OllamaProvider } from './OllamaProvider';
-import { AIGatewayProvider } from './AIGatewayProvider';
+import { AnthropicProvider } from './AnthropicProvider';
 import { OpenRouterProvider } from './OpenRouterProvider';
 import type { AIProvider, AISettings } from '../types';
 
-export { OllamaProvider, AIGatewayProvider, OpenRouterProvider };
+export { OllamaProvider, AnthropicProvider, OpenRouterProvider };
 
 export function getAIProvider(settings: AISettings): AIProvider {
   switch (settings.provider) {
     case 'ollama':
       return new OllamaProvider(settings);
-    case 'ai-gateway':
-      if (!settings.aiGatewayApiKey) {
-        throw new Error('API key required for AI Gateway');
+    case 'anthropic':
+      if (!settings.anthropicApiKey) {
+        throw new Error('API key required for Claude');
       }
-      return new AIGatewayProvider(settings);
+      return new AnthropicProvider(settings);
     case 'openrouter':
       if (!settings.openrouterApiKey) {
         throw new Error('API key required for OpenRouter');

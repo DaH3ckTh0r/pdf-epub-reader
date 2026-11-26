@@ -62,7 +62,13 @@ const CONTEXT_WINDOW_TABLE: Array<{
     reservedOutput: 4_096,
     supportsTools: true,
   },
-  // Anthropic
+  // Anthropic: the Claude 5 family (Opus, Sonnet, Haiku) has a 1M context.
+  {
+    match: (id) => /^claude-(opus|sonnet|haiku)-5/.test(id),
+    contextWindow: 1_000_000,
+    reservedOutput: 16_384,
+    supportsTools: true,
+  },
   {
     match: (id) => id.includes('claude-opus') || id.includes('claude-sonnet'),
     contextWindow: 200_000,
@@ -114,10 +120,8 @@ function chatModelIdFor(settings: AISettings): string {
   switch (settings.provider) {
     case 'ollama':
       return settings.ollamaModel || 'llama3.2';
-    case 'ai-gateway':
-      return (
-        settings.aiGatewayCustomModel || settings.aiGatewayModel || 'google/gemini-2.5-flash-lite'
-      );
+    case 'anthropic':
+      return settings.anthropicModel || 'claude-opus-5-5';
     case 'openrouter':
       return settings.openrouterModel || 'openai/gpt-4o-mini';
   }
@@ -132,7 +136,8 @@ function adaptEmbeddingModel(
   id: string,
   settings: AISettings,
 ): EmbeddingModel {
-  const batchSize = settings.provider === 'ollama' ? 4 : 16;
+  // Ollama embeds in small batches; Claude's embeddings come from Ollama too.
+  const batchSize = settings.provider === 'ollama' || settings.provider === 'anthropic' ? 4 : 16;
   let dim: number | null = null;
   return {
     id,
@@ -169,8 +174,9 @@ function embeddingModelIdFor(settings: AISettings): string {
   switch (settings.provider) {
     case 'ollama':
       return settings.ollamaEmbeddingModel || 'nomic-embed-text';
-    case 'ai-gateway':
-      return settings.aiGatewayEmbeddingModel || 'openai/text-embedding-3-small';
+    // Claude takes its embeddings from Ollama (Anthropic has no embeddings API).
+    case 'anthropic':
+      return settings.ollamaEmbeddingModel || 'nomic-embed-text';
     case 'openrouter':
       return settings.openrouterEmbeddingModel || 'openai/text-embedding-3-small';
   }

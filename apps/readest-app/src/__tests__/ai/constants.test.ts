@@ -36,7 +36,7 @@ vi.mock('@/store/settingsStore', () => {
 });
 
 import type { AISettings } from '@/services/ai/types';
-import { DEFAULT_AI_SETTINGS, GATEWAY_MODELS } from '@/services/ai/constants';
+import { ANTHROPIC_MODELS, DEFAULT_AI_SETTINGS } from '@/services/ai/constants';
 
 describe('DEFAULT_AI_SETTINGS', () => {
   test('should have enabled set to false by default', () => {
@@ -59,13 +59,13 @@ describe('DEFAULT_AI_SETTINGS', () => {
 });
 
 describe('Model constants', () => {
-  test('GATEWAY_MODELS should have expected models', () => {
-    expect(GATEWAY_MODELS.GEMINI_FLASH_LITE).toBeDefined();
-    expect(GATEWAY_MODELS.GPT_5_NANO).toBeDefined();
-    expect(GATEWAY_MODELS.LLAMA_4_SCOUT).toBeDefined();
-    expect(GATEWAY_MODELS.GROK_4_1_FAST).toBeDefined();
-    expect(GATEWAY_MODELS.DEEPSEEK_V3_2).toBeDefined();
-    expect(GATEWAY_MODELS.QWEN_3_235B).toBeDefined();
+  test('offers the current Claude models, Opus 5.5 by default', () => {
+    expect(ANTHROPIC_MODELS.map((m) => m.id)).toEqual([
+      'claude-opus-5-5',
+      'claude-sonnet-5-5',
+      'claude-haiku-5-5',
+    ]);
+    expect(DEFAULT_AI_SETTINGS.anthropicModel).toBe('claude-opus-5-5');
   });
 });
 
@@ -87,17 +87,16 @@ describe('AISettings Type', () => {
     expect(settings.indexingMode).toBe('background');
   });
 
-  test('should support ai-gateway provider', () => {
+  test('should support the anthropic provider', () => {
     const settings: AISettings = {
       ...DEFAULT_AI_SETTINGS,
       enabled: true,
-      provider: 'ai-gateway',
-      aiGatewayApiKey: 'test-key',
-      aiGatewayModel: 'openai/gpt-5.2',
-      aiGatewayEmbeddingModel: 'openai/text-embedding-3-small',
+      provider: 'anthropic',
+      anthropicApiKey: 'test-key',
+      anthropicModel: 'claude-sonnet-5-5',
     };
 
-    expect(settings.provider).toBe('ai-gateway');
-    expect(settings.aiGatewayApiKey).toBe('test-key');
+    expect(settings.provider).toBe('anthropic');
+    expect(settings.anthropicApiKey).toBe('test-key');
   });
 });

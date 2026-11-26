@@ -10,63 +10,18 @@ import {
   fetchOpenRouterModels,
   type OpenRouterModelInfo,
 } from '@/services/ai/providers/OpenRouterProvider';
-import { DEFAULT_AI_SETTINGS, GATEWAY_MODELS, MODEL_PRICING } from '@/services/ai/constants';
+import { ANTHROPIC_MODELS, DEFAULT_AI_SETTINGS } from '@/services/ai/constants';
 import type { AISettings, AIProviderName } from '@/services/ai/types';
 import { exportReedyMetricsBundle } from '@/services/reedy/instrumentation';
 import { isTauriAppPlatform } from '@/services/environment';
 import { BoxedList, SettingLabel, SettingsRow, SettingsSwitchRow } from './primitives';
 
 type ConnectionStatus = 'idle' | 'testing' | 'success' | 'error';
-type CustomModelStatus = 'idle' | 'validating' | 'valid' | 'invalid';
 
-const CUSTOM_MODEL_VALUE = '__custom__';
-
-interface ModelOption {
-  id: string;
-  label: string;
-  inputCost: string;
-  outputCost: string;
-}
-
-const getModelOptions = (): ModelOption[] => [
-  {
-    id: GATEWAY_MODELS.GEMINI_FLASH_LITE,
-    label: 'Gemini 2.5 Flash Lite',
-    inputCost: MODEL_PRICING[GATEWAY_MODELS.GEMINI_FLASH_LITE]?.input ?? '?',
-    outputCost: MODEL_PRICING[GATEWAY_MODELS.GEMINI_FLASH_LITE]?.output ?? '?',
-  },
-  {
-    id: GATEWAY_MODELS.GPT_5_NANO,
-    label: 'GPT-5 Nano',
-    inputCost: MODEL_PRICING[GATEWAY_MODELS.GPT_5_NANO]?.input ?? '?',
-    outputCost: MODEL_PRICING[GATEWAY_MODELS.GPT_5_NANO]?.output ?? '?',
-  },
-  {
-    id: GATEWAY_MODELS.LLAMA_4_SCOUT,
-    label: 'Llama 4 Scout',
-    inputCost: MODEL_PRICING[GATEWAY_MODELS.LLAMA_4_SCOUT]?.input ?? '?',
-    outputCost: MODEL_PRICING[GATEWAY_MODELS.LLAMA_4_SCOUT]?.output ?? '?',
-  },
-  {
-    id: GATEWAY_MODELS.GROK_4_1_FAST,
-    label: 'Grok 4.1 Fast',
-    inputCost: MODEL_PRICING[GATEWAY_MODELS.GROK_4_1_FAST]?.input ?? '?',
-    outputCost: MODEL_PRICING[GATEWAY_MODELS.GROK_4_1_FAST]?.output ?? '?',
-  },
-  {
-    id: GATEWAY_MODELS.DEEPSEEK_V3_2,
-    label: 'DeepSeek V3.2',
-    inputCost: MODEL_PRICING[GATEWAY_MODELS.DEEPSEEK_V3_2]?.input ?? '?',
-    outputCost: MODEL_PRICING[GATEWAY_MODELS.DEEPSEEK_V3_2]?.output ?? '?',
-  },
-  {
-    id: GATEWAY_MODELS.QWEN_3_235B,
-    label: 'Qwen 3 235B',
-    inputCost: MODEL_PRICING[GATEWAY_MODELS.QWEN_3_235B]?.input ?? '?',
-    outputCost: MODEL_PRICING[GATEWAY_MODELS.QWEN_3_235B]?.output ?? '?',
-  },
-];
-
+const OPENAI_COMPATIBLE_PRESETS = [
+  { label: 'OpenAI', url: 'https://api.openai.com/v1' },
+  { label: 'OpenRouter', url: 'https://openrouter.ai/api/v1' },
+] as const;
 const AIPanel: React.FC = () => {
   const _ = useTranslation();
   const { envConfig, appService } = useEnv();
@@ -85,7 +40,12 @@ const AIPanel: React.FC = () => {
   const [ollamaEmbeddingModel, setOllamaEmbeddingModel] = useState(aiSettings.ollamaEmbeddingModel);
   const [ollamaModels, setOllamaModels] = useState<string[]>([]);
   const [fetchingModels, setFetchingModels] = useState(false);
-  const [gatewayKey, setGatewayKey] = useState(aiSettings.aiGatewayApiKey ?? '');
+
+  // ---- Claude (Anthropic) state ----
+  const [anthropicKey, setAnthropicKey] = useState(aiSettings.anthropicApiKey ?? '');
+  const [anthropicModel, setAnthropicModel] = useState(
+    aiSettings.anthropicModel ?? DEFAULT_AI_SETTINGS.anthropicModel ?? 'claude-opus-5-5',
+  );
 
   // ---- OpenRouter (OpenAI-compatible) state ----
   const [openrouterKey, setOpenrouterKey] = useState(aiSettings.openrouterApiKey ?? '');
@@ -100,28 +60,10 @@ const AIPanel: React.FC = () => {
   const [openrouterFetchingModels, setOpenrouterFetchingModels] = useState(false);
   const [openrouterModelsError, setOpenrouterModelsError] = useState('');
 
-  const savedCustomModel = aiSettings.aiGatewayCustomModel ?? '';
-  const savedModel = aiSettings.aiGatewayModel ?? DEFAULT_AI_SETTINGS.aiGatewayModel ?? '';
-  const isCustomModelSaved = savedCustomModel.length > 0;
-
-  const [selectedModel, setSelectedModel] = useState(
-    isCustomModelSaved ? CUSTOM_MODEL_VALUE : savedModel,
-  );
-  const [customModelInput, setCustomModelInput] = useState(savedCustomModel);
-  const [customModelStatus, setCustomModelStatus] = useState<CustomModelStatus>(
-    isCustomModelSaved ? 'valid' : 'idle',
-  );
-  const [customModelPricing, setCustomModelPricing] = useState<{
-    input: string;
-    output: string;
-  } | null>(isCustomModelSaved ? { input: '?', output: '?' } : null);
-  const [customModelError, setCustomModelError] = useState('');
-
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>('idle');
   const [errorMessage, setErrorMessage] = useState('');
 
   const isMounted = useRef(false);
-  const modelOptions = getModelOptions();
 
   const settingsRef = useRef(settings);
   useEffect(() => {
@@ -247,13 +189,22 @@ const AIPanel: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ollamaEmbeddingModel]);
 
+  // ---- Claude save effects ----
   useEffect(() => {
     if (!isMounted.current) return;
-    if (gatewayKey !== (aiSettings.aiGatewayApiKey ?? '')) {
-      saveAiSetting('aiGatewayApiKey', gatewayKey);
+    if (anthropicKey !== (aiSettings.anthropicApiKey ?? '')) {
+      saveAiSetting('anthropicApiKey', anthropicKey);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gatewayKey]);
+  }, [anthropicKey]);
+
+  useEffect(() => {
+    if (!isMounted.current) return;
+    if (anthropicModel !== aiSettings.anthropicModel) {
+      saveAiSetting('anthropicModel', anthropicModel);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [anthropicModel]);
 
   // ---- OpenRouter save effects ----
   useEffect(() => {
@@ -288,96 +239,20 @@ const AIPanel: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [openrouterEmbeddingModel]);
 
-  // Get the effective model ID to use (either selected or custom)
-  const getEffectiveModelId = useCallback(() => {
-    if (selectedModel === CUSTOM_MODEL_VALUE && customModelStatus === 'valid') {
-      return customModelInput;
-    }
-    return selectedModel;
-  }, [selectedModel, customModelStatus, customModelInput]);
-
-  // Save model selection when it changes
-  useEffect(() => {
-    if (!isMounted.current) return;
-    const effectiveModel = getEffectiveModelId();
-    if (effectiveModel !== aiSettings.aiGatewayModel) {
-      saveAiSetting('aiGatewayModel', effectiveModel);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedModel, customModelStatus, customModelInput]);
-
-  // Save custom model separately
-  useEffect(() => {
-    if (!isMounted.current) return;
-    const customToSave =
-      selectedModel === CUSTOM_MODEL_VALUE && customModelStatus === 'valid' ? customModelInput : '';
-    if (customToSave !== (aiSettings.aiGatewayCustomModel ?? '')) {
-      saveAiSetting('aiGatewayCustomModel', customToSave);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selectedModel, customModelStatus, customModelInput]);
-
-  const handleModelChange = (value: string) => {
-    setSelectedModel(value);
-    if (value !== CUSTOM_MODEL_VALUE) {
-      setCustomModelStatus('idle');
-      setCustomModelError('');
-      setCustomModelPricing(null);
-    }
-  };
-
-  const validateCustomModel = async () => {
-    if (!customModelInput.trim()) {
-      setCustomModelError(_('Please enter a model ID'));
-      setCustomModelStatus('invalid');
-      return;
-    }
-
-    setCustomModelStatus('validating');
-    setCustomModelError('');
-
-    try {
-      // Simple validation: try to make a minimal request to verify model exists
-      // This uses the AI Gateway to check if the model is available
-      const testSettings: AISettings = {
-        ...aiSettings,
-        provider: 'ai-gateway',
-        aiGatewayApiKey: gatewayKey,
-        aiGatewayModel: customModelInput.trim(),
-      };
-
-      const aiProvider = getAIProvider(testSettings);
-      const isAvailable = await aiProvider.isAvailable();
-
-      if (isAvailable) {
-        setCustomModelStatus('valid');
-        // Set unknown pricing for custom models
-        setCustomModelPricing({ input: '?', output: '?' });
-      } else {
-        setCustomModelStatus('invalid');
-        setCustomModelError(_('Model not available or invalid'));
-      }
-    } catch (_err) {
-      setCustomModelStatus('invalid');
-      setCustomModelError(_('Failed to validate model'));
-    }
-  };
-
   const handleTestConnection = async () => {
     if (!enabled) return;
     setConnectionStatus('testing');
     setErrorMessage('');
 
     try {
-      const effectiveModel = getEffectiveModelId();
       const testSettings: AISettings = {
         ...aiSettings,
         provider,
         ollamaBaseUrl: ollamaUrl,
         ollamaModel,
         ollamaEmbeddingModel,
-        aiGatewayApiKey: gatewayKey,
-        aiGatewayModel: effectiveModel,
+        anthropicApiKey: anthropicKey,
+        anthropicModel,
         openrouterApiKey: openrouterKey,
         openrouterBaseUrl: openrouterUrl,
         openrouterModel,
@@ -424,13 +299,13 @@ const AIPanel: React.FC = () => {
             disabled={!enabled}
           />
         </SettingsRow>
-        <SettingsRow label={_('AI Gateway (Cloud)')} asLabel>
+        <SettingsRow label={_('Claude (Anthropic)')} asLabel>
           <input
             type='radio'
             name='ai-provider'
             className='radio'
-            checked={provider === 'ai-gateway'}
-            onChange={() => setProvider('ai-gateway')}
+            checked={provider === 'anthropic'}
+            onChange={() => setProvider('anthropic')}
             disabled={!enabled}
           />
         </SettingsRow>
@@ -515,11 +390,11 @@ const AIPanel: React.FC = () => {
         </BoxedList>
       )}
 
-      {provider === 'ai-gateway' && (
+      {provider === 'anthropic' && (
         <BoxedList
-          title={_('AI Gateway Configuration')}
+          title={_('Claude Configuration')}
           description={_(
-            'Choose from a selection of high-quality, economical AI models. You can also bring your own model by selecting "Custom Model" below.',
+            'Chat with Claude using your own Anthropic API key. Anthropic has no embeddings service, so books are indexed with a local Ollama embedding model.',
           )}
           className={disabledSection}
         >
@@ -527,7 +402,7 @@ const AIPanel: React.FC = () => {
             <div className='flex w-full items-center justify-between'>
               <SettingLabel>{_('API Key')}</SettingLabel>
               <a
-                href='https://vercel.com/docs/ai/ai-gateway'
+                href='https://console.anthropic.com/settings/keys'
                 target='_blank'
                 rel='noopener noreferrer'
                 className={clsx('link text-xs', !enabled && 'pointer-events-none')}
@@ -538,69 +413,50 @@ const AIPanel: React.FC = () => {
             <input
               type='password'
               className='input input-sm w-full'
-              value={gatewayKey}
-              onChange={(e) => setGatewayKey(e.target.value)}
-              placeholder='vck_...'
+              value={anthropicKey}
+              onChange={(e) => setAnthropicKey(e.target.value)}
+              placeholder='sk-ant-...'
               disabled={!enabled}
+              autoComplete='off'
             />
           </div>
           <div className='flex flex-col gap-2 pe-4 py-3'>
             <SettingLabel>{_('Model')}</SettingLabel>
             <select
               className='select select-sm bg-base-100 text-base-content w-full'
-              value={selectedModel}
-              onChange={(e) => handleModelChange(e.target.value)}
+              value={anthropicModel}
+              onChange={(e) => setAnthropicModel(e.target.value)}
               disabled={!enabled}
             >
-              {modelOptions.map((opt) => (
-                <option key={opt.id} value={opt.id}>
-                  {opt.label} — ${opt.inputCost}/M in, ${opt.outputCost}/M out
+              {ANTHROPIC_MODELS.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.label}
                 </option>
               ))}
-              <option value={CUSTOM_MODEL_VALUE}>{_('Custom Model...')}</option>
             </select>
           </div>
-
-          {selectedModel === CUSTOM_MODEL_VALUE && (
-            <div className='flex flex-col gap-2 pe-4 py-3'>
-              <SettingLabel>{_('Custom Model ID')}</SettingLabel>
-              <div className='flex w-full gap-2'>
-                <input
-                  type='text'
-                  className='input input-sm flex-1'
-                  value={customModelInput}
-                  onChange={(e) => {
-                    setCustomModelInput(e.target.value);
-                    setCustomModelStatus('idle');
-                    setCustomModelError('');
-                  }}
-                  placeholder='provider/model-name'
-                  disabled={!enabled}
-                />
-                <button
-                  className='btn btn-outline btn-sm'
-                  onClick={validateCustomModel}
-                  disabled={!enabled || customModelStatus === 'validating'}
-                >
-                  {customModelStatus === 'validating' ? (
-                    <PiSpinner className='size-4 animate-spin' />
-                  ) : (
-                    _('Validate')
-                  )}
-                </button>
-              </div>
-              {customModelStatus === 'valid' && customModelPricing && (
-                <span className='text-success flex items-center gap-1 text-sm'>
-                  <PiCheckCircle />
-                  {_('Model available')} · ${customModelPricing.input}/M in, $
-                  {customModelPricing.output}/M out
-                </span>
-              )}
-              {customModelStatus === 'invalid' && (
-                <span className='text-error text-sm'>{customModelError}</span>
-              )}
-            </div>
-          )}
+          <div className='flex flex-col gap-2 pe-4 py-3'>
+            <SettingLabel>{_('Embeddings Server (Ollama)')}</SettingLabel>
+            <input
+              type='text'
+              className='input input-sm w-full'
+              value={ollamaUrl}
+              onChange={(e) => setOllamaUrl(e.target.value)}
+              placeholder='http://127.0.0.1:11434'
+              disabled={!enabled}
+            />
+          </div>
+          <div className='flex flex-col gap-2 pe-4 py-3'>
+            <SettingLabel>{_('Embedding Model')}</SettingLabel>
+            <input
+              type='text'
+              className='input input-sm w-full'
+              value={ollamaEmbeddingModel}
+              onChange={(e) => setOllamaEmbeddingModel(e.target.value)}
+              placeholder='nomic-embed-text'
+              disabled={!enabled}
+            />
+          </div>
         </BoxedList>
       )}
 
@@ -617,7 +473,11 @@ const AIPanel: React.FC = () => {
             <div className='flex w-full items-center justify-between'>
               <SettingLabel>{_('API Key')}</SettingLabel>
               <a
-                href='https://openrouter.ai/keys'
+                href={
+                  openrouterUrl.includes('api.openai.com')
+                    ? 'https://platform.openai.com/api-keys'
+                    : 'https://openrouter.ai/keys'
+                }
                 target='_blank'
                 rel='noopener noreferrer'
                 className={clsx('link text-xs', !enabled && 'pointer-events-none')}
@@ -662,6 +522,22 @@ const AIPanel: React.FC = () => {
               placeholder='https://openrouter.ai/api/v1'
               disabled={!enabled}
             />
+            <div className='flex gap-2'>
+              {OPENAI_COMPATIBLE_PRESETS.map((preset) => (
+                <button
+                  key={preset.url}
+                  type='button'
+                  className={clsx(
+                    'btn btn-xs eink-bordered',
+                    openrouterUrl === preset.url ? 'btn-contrast' : 'btn-ghost',
+                  )}
+                  onClick={() => setOpenrouterUrl(preset.url)}
+                  disabled={!enabled}
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* Model picker — populated from the endpoint's /models */}
