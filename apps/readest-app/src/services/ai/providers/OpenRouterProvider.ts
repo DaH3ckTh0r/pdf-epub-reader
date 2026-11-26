@@ -43,6 +43,8 @@ export class OpenRouterProvider implements AIProvider {
       name: 'openrouter',
       baseURL: this.baseUrl,
       apiKey: this.apiKey || undefined,
+      // Streamed replies report token usage only when asked (AI tab session usage).
+      includeUsage: true,
       // Optional OpenRouter app attribution. Harmless for other OpenAI-
       // compatible backends (they ignore unknown headers).
       headers: {

@@ -1,4 +1,4 @@
-import { streamText, stepCountIs } from 'ai';
+import { streamText, stepCountIs, type LanguageModelUsage } from 'ai';
 import type { ChatModelAdapter, ChatModelRunResult } from '@assistant-ui/react';
 import { getAIProvider } from '../providers';
 import { aiLogger } from '../logger';
@@ -24,7 +24,16 @@ export interface TauriAdapterOptions {
   sourceStore: ReedySourceStore;
   /** Called when a new turn starts so the UI can switch its subscription. */
   onTurnStart?: (turnId: string) => void;
+  /** Compacted session: the model gets this summary instead of the first messages. */
+  summary?: string;
+  summaryMessageCount?: number;
 }
+
+// Put the session's summary in place of the messages it covers.
+const withSummary = (system: string, summary: string | undefined) =>
+  summary
+    ? `${system}\n\nThe earlier part of this conversation was compacted. Summary of it:\n${summary}`
+    : system;
 
 export function createTauriAdapter(getOptions: () => TauriAdapterOptions): ChatModelAdapter {
   return {
@@ -39,6 +48,8 @@ export function createTauriAdapter(getOptions: () => TauriAdapterOptions): ChatM
         backend,
         sourceStore,
         onTurnStart,
+        summary,
+        summaryMessageCount = 0,
       } = options;
 
       // A fresh per-turn id so the source store can key this turn's
@@ -60,7 +71,7 @@ export function createTauriAdapter(getOptions: () => TauriAdapterOptions): ChatM
 
       aiLogger.chat.send(query.length, backend.kind === 'reedy');
 
-      const aiMessages = messages.map((m) => ({
+      const aiMessages = messages.slice(summary ? summaryMessageCount : 0).map((m) => ({
         role: m.role as 'user' | 'assistant',
         content: m.content
           .filter((c) => c.type === 'text')
@@ -70,6 +81,7 @@ export function createTauriAdapter(getOptions: () => TauriAdapterOptions): ChatM
 
       try {
         let text = '';
+        let totalUsage: PromiseLike<LanguageModelUsage | undefined>;
 
         if (backend.kind === 'reedy' && backend.buildLookupTool) {
           // Reedy path: model calls lookupPassage on demand; sources flow
@@ -81,7 +93,10 @@ export function createTauriAdapter(getOptions: () => TauriAdapterOptions): ChatM
             sourceStore,
             spoilerBoundPosition: settings.spoilerProtection ? currentPage : undefined,
           });
-          const systemPrompt = buildReedySystemPrompt(bookTitle, authorName, currentPage);
+          const systemPrompt = withSummary(
+            buildReedySystemPrompt(bookTitle, authorName, currentPage),
+            summary,
+          );
           const result = streamText({
             model: provider.getModel(),
             system: systemPrompt,
@@ -90,6 +105,7 @@ export function createTauriAdapter(getOptions: () => TauriAdapterOptions): ChatM
             stopWhen: stepCountIs(3),
             abortSignal,
           });
+          totalUsage = result.totalUsage;
           for await (const chunk of result.textStream) {
             text += chunk;
             yield { content: [{ type: 'text', text }] };
@@ -112,7 +128,10 @@ export function createTauriAdapter(getOptions: () => TauriAdapterOptions): ChatM
             }
           }
 
-          const systemPrompt = buildSystemPrompt(bookTitle, authorName, chunks, currentPage);
+          const systemPrompt = withSummary(
+            buildSystemPrompt(bookTitle, authorName, chunks, currentPage),
+            summary,
+          );
 
           const provider = getAIProvider(settings);
           const result = streamText({
@@ -121,10 +140,27 @@ export function createTauriAdapter(getOptions: () => TauriAdapterOptions): ChatM
             messages: aiMessages,
             abortSignal,
           });
+          totalUsage = result.totalUsage;
           for await (const chunk of result.textStream) {
             text += chunk;
             yield { content: [{ type: 'text', text }] };
           }
+        }
+
+        const usage = await totalUsage;
+        // Some servers report no usage; record none rather than zeros.
+        if (usage && (usage.inputTokens !== undefined || usage.outputTokens !== undefined)) {
+          yield {
+            content: [{ type: 'text', text }],
+            metadata: {
+              custom: {
+                usage: {
+                  inputTokens: usage.inputTokens ?? 0,
+                  outputTokens: usage.outputTokens ?? 0,
+                },
+              },
+            },
+          };
         }
 
         aiLogger.chat.complete(text.length);

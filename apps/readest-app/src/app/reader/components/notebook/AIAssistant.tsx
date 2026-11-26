@@ -4,8 +4,6 @@ import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import {
   AssistantRuntimeProvider,
   useLocalRuntime,
-  useAssistantRuntime,
-  type ThreadMessage,
   type ThreadHistoryAdapter,
 } from '@assistant-ui/react';
 
@@ -24,7 +22,7 @@ import {
   type RetrievalBackend,
   type SourceItem,
 } from '@/services/ai/adapters';
-import type { EmbeddingProgress, AISettings, AIMessage } from '@/services/ai/types';
+import type { EmbeddingProgress, AISettings } from '@/services/ai/types';
 import type { RetrievedChunk } from '@/services/reedy/retrieval/BookRetriever';
 import { useEnv } from '@/context/EnvContext';
 import { isTauriAppPlatform } from '@/services/environment';
@@ -36,40 +34,8 @@ import { Button } from '@/components/ui/button';
 import { Loader2Icon, BookOpenIcon } from 'lucide-react';
 import { Thread } from '@/components/assistant/Thread';
 import ModelPicker from './ModelPicker';
-
-// Helper function to convert AIMessage array to ExportedMessageRepository format
-// Each message needs to be wrapped with { message, parentId } structure
-function convertToExportedMessages(
-  aiMessages: AIMessage[],
-): { message: ThreadMessage; parentId: string | null }[] {
-  return aiMessages.map((msg, idx) => {
-    const baseMessage = {
-      id: msg.id,
-      content: [{ type: 'text' as const, text: msg.content }],
-      createdAt: new Date(msg.createdAt),
-      metadata: { custom: {} },
-    };
-
-    // Build role-specific message to satisfy ThreadMessage union type
-    const threadMessage: ThreadMessage =
-      msg.role === 'user'
-        ? ({
-            ...baseMessage,
-            role: 'user' as const,
-            attachments: [] as const,
-          } as unknown as ThreadMessage)
-        : ({
-            ...baseMessage,
-            role: 'assistant' as const,
-            status: { type: 'complete' as const, reason: 'stop' as const },
-          } as unknown as ThreadMessage);
-
-    return {
-      message: threadMessage,
-      parentId: idx > 0 ? (aiMessages[idx - 1]?.id ?? null) : null,
-    };
-  });
-}
+import SessionBar from './SessionBar';
+import { createSessionHistoryAdapter } from './sessionHistory';
 
 interface AIAssistantProps {
   bookKey: string;
@@ -101,12 +67,7 @@ const AIAssistantChat = ({
   onSourceClick?: (source: SourceItem) => void;
   onResetIndex: () => void;
 }) => {
-  const {
-    activeConversationId,
-    messages: storedMessages,
-    addMessage,
-    isLoadingHistory,
-  } = useAIChatStore();
+  const { activeConversationId, isLoadingHistory, threadKey } = useAIChatStore();
 
   // use a ref to keep up-to-date options without triggering re-renders of the runtime
   const optionsRef = useRef({
@@ -137,47 +98,26 @@ const AIAssistantChat = ({
   // create adapter ONCE and keep it stable
   const adapter = useMemo(() => {
     // eslint-disable-next-line react-hooks/refs -- intentional: we read optionsRef inside a deferred callback, not during render
-    return createTauriAdapter(() => optionsRef.current);
+    return createTauriAdapter(() => {
+      // A compacted session sends its summary in place of the earlier turns.
+      const { conversations, activeConversationId: id } = useAIChatStore.getState();
+      const session = conversations.find((c) => c.id === id);
+      return {
+        ...optionsRef.current,
+        summary: session?.summary,
+        summaryMessageCount: session?.summaryMessageCount,
+      };
+    });
   }, []);
 
-  // Create history adapter to load/persist messages
-  const historyAdapter = useMemo<ThreadHistoryAdapter | undefined>(() => {
-    if (!activeConversationId) return undefined;
-
-    return {
-      async load() {
-        // storedMessages are already loaded by aiChatStore when conversation is selected
-        return {
-          messages: convertToExportedMessages(storedMessages),
-        };
-      },
-      async append(item) {
-        // item is ExportedMessageRepositoryItem - access the actual message via .message
-        const msg = item.message;
-        // Persist new messages to our store
-        if (activeConversationId && msg.role !== 'system') {
-          const textContent = msg.content
-            .filter(
-              (part): part is { type: 'text'; text: string } =>
-                'type' in part && part.type === 'text',
-            )
-            .map((part) => part.text)
-            .join('\n');
-
-          if (textContent) {
-            await addMessage({
-              conversationId: activeConversationId,
-              role: msg.role as 'user' | 'assistant',
-              content: textContent,
-            });
-          }
-        }
-      },
-    };
-  }, [activeConversationId, storedMessages, addMessage]);
+  // Loads the active session and saves the chat, creating a session for a new one.
+  const historyAdapter = useMemo(() => createSessionHistoryAdapter(() => bookHash), [bookHash]);
 
   return (
     <AIAssistantWithRuntime
+      // Resuming a session or starting a new one shows it in a fresh thread.
+      key={threadKey}
+      bookHash={bookHash}
       adapter={adapter}
       historyAdapter={historyAdapter}
       onResetIndex={onResetIndex}
@@ -191,6 +131,7 @@ const AIAssistantChat = ({
 };
 
 const AIAssistantWithRuntime = ({
+  bookHash,
   adapter,
   historyAdapter,
   onResetIndex,
@@ -200,8 +141,9 @@ const AIAssistantWithRuntime = ({
   currentTurnId,
   onSourceClick,
 }: {
+  bookHash: string;
   adapter: NonNullable<ReturnType<typeof createTauriAdapter>>;
-  historyAdapter?: ThreadHistoryAdapter;
+  historyAdapter: ThreadHistoryAdapter;
   onResetIndex: () => void;
   isLoadingHistory: boolean;
   hasActiveConversation: boolean;
@@ -209,15 +151,14 @@ const AIAssistantWithRuntime = ({
   currentTurnId: string | null;
   onSourceClick?: (source: SourceItem) => void;
 }) => {
-  const runtime = useLocalRuntime(adapter, {
-    adapters: historyAdapter ? { history: historyAdapter } : undefined,
-  });
+  const runtime = useLocalRuntime(adapter, { adapters: { history: historyAdapter } });
 
   if (!runtime) return null;
 
   return (
     <AssistantRuntimeProvider runtime={runtime}>
       <ThreadWrapper
+        bookHash={bookHash}
         onResetIndex={onResetIndex}
         isLoadingHistory={isLoadingHistory}
         hasActiveConversation={hasActiveConversation}
@@ -230,6 +171,7 @@ const AIAssistantWithRuntime = ({
 };
 
 const ThreadWrapper = ({
+  bookHash,
   onResetIndex,
   isLoadingHistory,
   hasActiveConversation,
@@ -237,6 +179,7 @@ const ThreadWrapper = ({
   currentTurnId,
   onSourceClick,
 }: {
+  bookHash: string;
   onResetIndex: () => void;
   isLoadingHistory: boolean;
   hasActiveConversation: boolean;
@@ -247,7 +190,6 @@ const ThreadWrapper = ({
   const [sources, setSources] = useState<RetrievedChunk[]>(
     currentTurnId ? sourceStore.get(currentTurnId) : [],
   );
-  const assistantRuntime = useAssistantRuntime();
   const { setActiveConversation } = useAIChatStore();
 
   // Subscribe to the active turn's slot in the source store. Replaces the
@@ -264,9 +206,9 @@ const ThreadWrapper = ({
   const handleClear = useCallback(() => {
     sourceStore.clear();
     setSources([]);
-    setActiveConversation(null);
-    assistantRuntime.switchToNewThread();
-  }, [assistantRuntime, setActiveConversation, sourceStore]);
+    // Starting a new chat remounts the thread (threadKey changes).
+    void setActiveConversation(null);
+  }, [setActiveConversation, sourceStore]);
 
   return (
     <Thread
@@ -276,7 +218,12 @@ const ThreadWrapper = ({
       onResetIndex={onResetIndex}
       isLoadingHistory={isLoadingHistory}
       hasActiveConversation={hasActiveConversation}
-      footer={<ModelPicker />}
+      footer={
+        <>
+          <SessionBar bookHash={bookHash} />
+          <ModelPicker />
+        </>
+      }
     />
   );
 };

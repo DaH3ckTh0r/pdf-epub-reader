@@ -8,13 +8,21 @@ interface AIChatState {
   messages: AIMessage[];
   isLoadingHistory: boolean;
   currentBookHash: string | null;
+  /** Changes when the AI tab must show another session (remounts its thread). */
+  threadKey: number;
 
   loadConversations: (bookHash: string) => Promise<void>;
   setActiveConversation: (id: string | null) => Promise<void>;
-  createConversation: (bookHash: string, title: string) => Promise<string>;
+  /** `keepThread`: the session is saved from the chat on screen, so keep showing it. */
+  createConversation: (
+    bookHash: string,
+    title: string,
+    options?: { keepThread?: boolean },
+  ) => Promise<string>;
   addMessage: (message: Omit<AIMessage, 'id' | 'createdAt'>) => Promise<void>;
   deleteConversation: (id: string) => Promise<void>;
   renameConversation: (id: string, title: string) => Promise<void>;
+  setConversationSummary: (id: string, summary: string, messageCount: number) => Promise<void>;
   clearActiveConversation: () => void;
 }
 
@@ -28,6 +36,7 @@ export const useAIChatStore = create<AIChatState>((set, get) => ({
   messages: [],
   isLoadingHistory: false,
   currentBookHash: null,
+  threadKey: 0,
 
   loadConversations: async (bookHash: string) => {
     if (get().currentBookHash === bookHash && get().conversations.length > 0) {
@@ -48,23 +57,29 @@ export const useAIChatStore = create<AIChatState>((set, get) => ({
 
   setActiveConversation: async (id: string | null) => {
     if (id === null) {
-      set({ activeConversationId: null, messages: [] });
+      set((s) => ({ activeConversationId: null, messages: [], threadKey: s.threadKey + 1 }));
       return;
     }
     set({ isLoadingHistory: true });
     try {
       const messages = await aiStore.getMessages(id);
-      set({
+      set((s) => ({
         activeConversationId: id,
         messages,
         isLoadingHistory: false,
-      });
+        threadKey: s.threadKey + 1,
+      }));
     } catch {
-      set({ activeConversationId: id, messages: [], isLoadingHistory: false });
+      set((s) => ({
+        activeConversationId: id,
+        messages: [],
+        isLoadingHistory: false,
+        threadKey: s.threadKey + 1,
+      }));
     }
   },
 
-  createConversation: async (bookHash: string, title: string) => {
+  createConversation: async (bookHash, title, options) => {
     const id = generateId();
     const now = Date.now();
     const conversation: AIConversation = {
@@ -76,12 +91,13 @@ export const useAIChatStore = create<AIChatState>((set, get) => ({
     };
     await aiStore.saveConversation(conversation);
     const conversations = await aiStore.getConversations(bookHash);
-    set({
+    set((s) => ({
       conversations,
       activeConversationId: id,
       messages: [],
       currentBookHash: bookHash,
-    });
+      threadKey: options?.keepThread ? s.threadKey : s.threadKey + 1,
+    }));
     return id;
   },
 
@@ -131,6 +147,14 @@ export const useAIChatStore = create<AIChatState>((set, get) => ({
       const conversations = await aiStore.getConversations(currentBookHash);
       set({ conversations });
     }
+  },
+
+  setConversationSummary: async (id, summary, messageCount) => {
+    const conv = get().conversations.find((c) => c.id === id);
+    if (!conv) return;
+    const updated = { ...conv, summary, summaryMessageCount: messageCount };
+    await aiStore.saveConversation(updated);
+    set((s) => ({ conversations: s.conversations.map((c) => (c.id === id ? updated : c)) }));
   },
 
   clearActiveConversation: () => {

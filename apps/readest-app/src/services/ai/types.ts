@@ -106,6 +106,15 @@ export interface AIConversation {
   title: string;
   createdAt: number;
   updatedAt: number;
+  /** Summary the model gets in place of the first `summaryMessageCount` messages. */
+  summary?: string;
+  summaryMessageCount?: number;
+}
+
+// tokens one reply took, as reported by the provider
+export interface AITokenUsage {
+  inputTokens: number;
+  outputTokens: number;
 }
 
 // single message in an AI conversation
@@ -115,4 +124,5 @@ export interface AIMessage {
   role: 'user' | 'assistant';
   content: string;
   createdAt: number;
+  usage?: AITokenUsage;
 }
