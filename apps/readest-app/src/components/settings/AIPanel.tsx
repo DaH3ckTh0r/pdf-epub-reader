@@ -21,6 +21,7 @@ type ConnectionStatus = 'idle' | 'testing' | 'success' | 'error';
 const OPENAI_COMPATIBLE_PRESETS = [
   { label: 'OpenAI', url: 'https://api.openai.com/v1' },
   { label: 'OpenRouter', url: 'https://openrouter.ai/api/v1' },
+  { label: 'LM Studio', url: 'http://127.0.0.1:1234/v1' },
 ] as const;
 const AIPanel: React.FC = () => {
   const _ = useTranslation();
@@ -114,7 +115,7 @@ const AIPanel: React.FC = () => {
 
   // ---- OpenRouter: fetch /models list ----
   const fetchOpenrouterModelList = useCallback(async () => {
-    if (!enabled || !openrouterUrl || !openrouterKey) {
+    if (!enabled || !openrouterUrl) {
       setOpenrouterModels([]);
       return;
     }
@@ -139,7 +140,7 @@ const AIPanel: React.FC = () => {
   }, [enabled, openrouterUrl, openrouterKey, openrouterModel]);
 
   useEffect(() => {
-    if (provider === 'openrouter' && enabled && openrouterKey && openrouterUrl) {
+    if (provider === 'openrouter' && enabled && openrouterUrl) {
       fetchOpenrouterModelList();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -490,7 +491,7 @@ const AIPanel: React.FC = () => {
               className='input input-sm w-full'
               value={openrouterKey}
               onChange={(e) => setOpenrouterKey(e.target.value)}
-              placeholder='sk-or-...'
+              placeholder={_('Not needed for local servers such as LM Studio')}
               disabled={!enabled}
               autoComplete='off'
             />
@@ -503,7 +504,7 @@ const AIPanel: React.FC = () => {
               <button
                 className='hover:bg-base-200 inline-flex h-7 w-7 items-center justify-center rounded-md transition-colors duration-150'
                 onClick={fetchOpenrouterModelList}
-                disabled={!enabled || openrouterFetchingModels || !openrouterKey}
+                disabled={!enabled || openrouterFetchingModels || !openrouterUrl}
                 title={_('Refresh Models')}
                 aria-label={_('Refresh Models')}
               >
@@ -571,9 +572,11 @@ const AIPanel: React.FC = () => {
             {openrouterModelsError && (
               <span className='text-error text-xs'>{openrouterModelsError}</span>
             )}
-            {!openrouterModelsError && !openrouterKey && (
+            {!openrouterModelsError && openrouterModels.length === 0 && (
               <span className='text-base-content/60 text-xs'>
-                {_('Enter an API key, then refresh to load available models.')}
+                {_(
+                  'Set the base URL (and an API key if the service needs one), then refresh to load available models.',
+                )}
               </span>
             )}
           </div>

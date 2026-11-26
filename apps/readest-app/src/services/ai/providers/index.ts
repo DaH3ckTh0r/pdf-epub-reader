@@ -15,9 +15,7 @@ export function getAIProvider(settings: AISettings): AIProvider {
       }
       return new AnthropicProvider(settings);
     case 'openrouter':
-      if (!settings.openrouterApiKey) {
-        throw new Error('API key required for OpenRouter');
-      }
+      // The key is optional: local servers such as LM Studio take none.
       return new OpenRouterProvider(settings);
     default:
       throw new Error(`Unknown provider: ${settings.provider}`);

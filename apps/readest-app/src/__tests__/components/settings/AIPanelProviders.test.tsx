@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DEFAULT_AI_SETTINGS } from '@/services/ai/constants';
 
@@ -24,6 +24,7 @@ vi.mock('@/services/ai/providers/OpenRouterProvider', () => ({
 }));
 
 import AIPanel from '@/components/settings/AIPanel';
+import { fetchOpenRouterModels } from '@/services/ai/providers/OpenRouterProvider';
 
 const renderPanel = (ai: Record<string, unknown> = {}) => {
   h.settings.aiSettings = { ...DEFAULT_AI_SETTINGS, enabled: true, ...ai };
@@ -55,6 +56,23 @@ describe('AIPanel providers', () => {
     ]);
     expect(screen.getByText('Embeddings Server (Ollama)')).toBeTruthy();
     expect(screen.getByDisplayValue('nomic-embed-text')).toBeTruthy();
+  });
+
+  it('fills in the LM Studio endpoint from its preset', () => {
+    renderPanel({ provider: 'openrouter' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'LM Studio' }));
+
+    expect(screen.getByDisplayValue('http://127.0.0.1:1234/v1')).toBeTruthy();
+  });
+
+  // LM Studio needs no key: the model list loads from the URL alone.
+  it('lists the models of a keyless endpoint', async () => {
+    renderPanel({ provider: 'openrouter', openrouterBaseUrl: 'http://127.0.0.1:1234/v1' });
+
+    await waitFor(() =>
+      expect(fetchOpenRouterModels).toHaveBeenCalledWith('http://127.0.0.1:1234/v1', ''),
+    );
   });
 
   it('fills in the OpenAI endpoint from its preset', () => {

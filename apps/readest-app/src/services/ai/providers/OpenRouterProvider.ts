@@ -35,16 +35,14 @@ export class OpenRouterProvider implements AIProvider {
 
   constructor(settings: AISettings) {
     this.settings = settings;
-    if (!settings.openrouterApiKey) {
-      throw new Error('OpenRouter API key required');
-    }
-    this.apiKey = settings.openrouterApiKey;
+    // Optional: local servers (LM Studio, llama.cpp, vLLM) take no key.
+    this.apiKey = settings.openrouterApiKey ?? '';
     this.baseUrl = (settings.openrouterBaseUrl || DEFAULT_BASE_URL).replace(/\/+$/, '');
     this.httpFetch = getAIFetch();
     this.client = createOpenAICompatible({
       name: 'openrouter',
       baseURL: this.baseUrl,
-      apiKey: this.apiKey,
+      apiKey: this.apiKey || undefined,
       // Optional OpenRouter app attribution. Harmless for other OpenAI-
       // compatible backends (they ignore unknown headers).
       headers: {
@@ -70,11 +68,10 @@ export class OpenRouterProvider implements AIProvider {
   }
 
   async isAvailable(): Promise<boolean> {
-    return !!this.apiKey;
+    return !!this.baseUrl;
   }
 
   async healthCheck(): Promise<boolean> {
-    if (!this.apiKey) return false;
     try {
       const modelId = this.settings.openrouterModel || DEFAULT_MODEL;
       aiLogger.provider.init('openrouter', `healthCheck starting with model: ${modelId}`);
@@ -82,7 +79,7 @@ export class OpenRouterProvider implements AIProvider {
       // as a lightweight check (no token spend, fast).
       const response = await this.httpFetch(`${this.baseUrl}/models`, {
         method: 'GET',
-        headers: { Authorization: `Bearer ${this.apiKey}` },
+        headers: authHeaders(this.apiKey),
         signal: AbortSignal.timeout(AI_TIMEOUTS.HEALTH_CHECK),
       });
       if (!response.ok) {
@@ -96,6 +93,9 @@ export class OpenRouterProvider implements AIProvider {
     }
   }
 }
+
+const authHeaders = (apiKey: string): Record<string, string> =>
+  apiKey ? { Authorization: `Bearer ${apiKey}` } : {};
 
 /**
  * Lightweight model entry returned by an OpenAI-compatible `/models`
@@ -128,7 +128,7 @@ export async function fetchOpenRouterModels(
   const httpFetch = getAIFetch();
   const response = await httpFetch(url, {
     method: 'GET',
-    headers: { Authorization: `Bearer ${apiKey}` },
+    headers: authHeaders(apiKey),
     signal,
   });
   if (!response.ok) {

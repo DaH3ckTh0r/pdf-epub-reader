@@ -195,9 +195,22 @@ describe('OpenRouterProvider', () => {
     vi.clearAllMocks();
   });
 
-  test('should throw if no API key', () => {
-    const settings: AISettings = { ...DEFAULT_AI_SETTINGS, enabled: true, provider: 'openrouter' };
-    expect(() => new OpenRouterProvider(settings)).toThrow('OpenRouter API key required');
+  // Local OpenAI-compatible servers (LM Studio, llama.cpp, vLLM) need no key.
+  test('works without an API key for a local server such as LM Studio', async () => {
+    const settings: AISettings = {
+      ...DEFAULT_AI_SETTINGS,
+      enabled: true,
+      provider: 'openrouter',
+      openrouterBaseUrl: 'http://127.0.0.1:1234/v1',
+      openrouterApiKey: '',
+    };
+    const provider = new OpenRouterProvider(settings);
+    mockFetch.mockResolvedValueOnce({ ok: true });
+
+    expect(await provider.healthCheck()).toBe(true);
+    const [url, init] = mockFetch.mock.calls.at(-1)! as [string, RequestInit];
+    expect(url).toBe('http://127.0.0.1:1234/v1/models');
+    expect(init.headers).not.toHaveProperty('Authorization');
   });
 
   test('should create provider with API key and default base URL', () => {
@@ -317,13 +330,14 @@ describe('getAIProvider', () => {
     expect(provider.id).toBe('openrouter');
   });
 
-  test('getAIProvider throws when openrouter has no API key', () => {
+  test('getAIProvider accepts an OpenAI-compatible endpoint without a key', () => {
     const settings: AISettings = {
       ...DEFAULT_AI_SETTINGS,
       enabled: true,
       provider: 'openrouter',
+      openrouterBaseUrl: 'http://127.0.0.1:1234/v1',
     };
-    expect(() => getAIProvider(settings)).toThrow('API key required for OpenRouter');
+    expect(getAIProvider(settings).id).toBe('openrouter');
   });
 
   test('should throw for unknown provider', () => {
