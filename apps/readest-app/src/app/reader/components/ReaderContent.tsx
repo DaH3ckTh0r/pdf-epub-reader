@@ -523,6 +523,7 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
         <BookDetailModal
           isOpen={!!showDetailsBook}
           book={showDetailsBook}
+          initialEditMode
           onClose={() => setShowDetailsBook(null)}
           handleBookMetadataUpdate={(book, metadata, tags) =>
             saveBookMetadataEdit(envConfig, book, metadata, tags, !!user)

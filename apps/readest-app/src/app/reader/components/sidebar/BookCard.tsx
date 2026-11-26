@@ -59,13 +59,16 @@ const BookCard = ({ book }: { book: Book }) => {
         </h4>
         <p className='truncate text-xs opacity-75'>{formatAuthors(author)}</p>
       </div>
-      <button
-        className='btn btn-ghost hover:bg-base-300 h-6 min-h-6 w-6 rounded-full p-0 transition-colors'
-        aria-label={_('More Info')}
-        onClick={showBookDetails}
-      >
-        <MdInfoOutline size={iconSize18} className='fill-base-content' />
-      </button>
+      {/* Phones only: wider windows show the details in the bottom panel. */}
+      {window.innerWidth < 640 && (
+        <button
+          className='btn btn-ghost hover:bg-base-300 h-6 min-h-6 w-6 rounded-full p-0 transition-colors'
+          aria-label={_('More Info')}
+          onClick={showBookDetails}
+        >
+          <MdInfoOutline size={iconSize18} className='fill-base-content' />
+        </button>
+      )}
     </div>
   );
 };

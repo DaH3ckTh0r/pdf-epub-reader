@@ -6,17 +6,20 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 const h = vi.hoisted(() => ({
   resize: null as null | ((height: string) => void),
   book: { hash: 'h1', title: 'Enterprise AI', metadata: { title: 'Enterprise AI' } },
+  progress: undefined as [number, number] | undefined,
   settings: { globalReadSettings: { panelHeight: '30%', isPanelVisible: false } },
 }));
 
 vi.mock('@/store/settingsStore', () => ({
   useSettingsStore: () => ({ settings: h.settings }),
 }));
-vi.mock('@/store/bookDataStore', () => ({
-  ...bookDataStoreHooks(() => ({
+vi.mock('@/store/bookDataStore', () => {
+  const stubs = () => ({
     getBookData: () => ({ book: h.book, bookDoc: { metadata: { language: 'en' } } }),
-  })),
-}));
+    getConfig: () => ({ progress: h.progress }),
+  });
+  return { ...bookDataStoreHooks(Object.assign(stubs, { getState: stubs })) };
+});
 vi.mock('@/store/readerStore', () => ({
   useReaderStore: () => ({ getViewSettings: () => ({ rtl: false, isEink: false }) }),
 }));
@@ -95,6 +98,22 @@ describe('ReaderPanel', () => {
 
     expect(screen.getByRole('tab', { name: 'Book Details', selected: true })).toBeTruthy();
     expect(screen.getByText('Enterprise AI')).toBeTruthy();
+  });
+
+  // The book is the snapshot taken when the reader opened it; the page count
+  // comes from the live layout, as the sidebar's details button did (#5516).
+  test('gives the dialog the page count of the layout on screen', () => {
+    h.progress = [42, 317];
+    h.settings.globalReadSettings.isPanelVisible = true;
+    render(<ReaderPanel />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit' }));
+
+    expect(eventDispatcher.dispatchSync).toHaveBeenCalledWith(
+      'show-book-details',
+      expect.objectContaining({ hash: 'h1', progress: [42, 317] }),
+    );
+    h.progress = undefined;
   });
 
   test('opens the book details dialog to edit', () => {

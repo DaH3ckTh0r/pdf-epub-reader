@@ -247,3 +247,41 @@ describe('BookDetailModal purge-on-delete routing', () => {
     expect(handleBookPurge).not.toHaveBeenCalled();
   });
 });
+
+// The reader opens the dialog to edit: its bottom panel already shows the
+// details, so the dialog starts on the form and closes when the edit is done.
+describe('BookDetailModal opened to edit', () => {
+  const renderToEdit = (onClose = vi.fn(), onUpdate = vi.fn()) => {
+    render(
+      <DropdownProvider>
+        <BookDetailModal
+          book={makeBook()}
+          isOpen
+          initialEditMode
+          onClose={onClose}
+          handleBookMetadataUpdate={onUpdate}
+        />
+      </DropdownProvider>,
+    );
+    return { onClose, onUpdate };
+  };
+
+  it('starts on the edit form', async () => {
+    renderToEdit();
+    expect(await screen.findByRole('button', { name: 'Save' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'More Actions' })).toBeNull();
+  });
+
+  it('closes on Cancel instead of going back to the details view', async () => {
+    const { onClose } = renderToEdit();
+    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('saves and closes on Save', async () => {
+    const { onClose, onUpdate } = renderToEdit();
+    fireEvent.click(await screen.findByRole('button', { name: 'Save' }));
+    expect(onUpdate).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});

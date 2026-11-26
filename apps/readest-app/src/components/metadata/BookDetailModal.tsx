@@ -38,6 +38,9 @@ interface BookDetailModalProps {
   handleBookOfflineDownload?: (book: Book) => void;
   offlinePremiumLabel?: string;
   onMetadataValueClick?: (type: 'tag' | 'subject', value: string) => void;
+  // Open on the edit form, and close once the edit is saved or cancelled
+  // (the reader, whose bottom panel already shows the details).
+  initialEditMode?: boolean;
 }
 
 // Purge is no longer a standalone menu action — it is an opt-in toggle on the
@@ -65,6 +68,7 @@ const BookDetailModal: React.FC<BookDetailModalProps> = ({
   handleBookOfflineDownload,
   offlinePremiumLabel,
   onMetadataValueClick,
+  initialEditMode = false,
 }) => {
   const _ = useTranslation();
   const { envConfig, appService } = useEnv();
@@ -72,7 +76,7 @@ const BookDetailModal: React.FC<BookDetailModalProps> = ({
   const { safeAreaInsets } = useThemeStore();
   const [activeDeleteAction, setActiveDeleteAction] = useState<DeleteMenuAction | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [editMode, setEditMode] = useState(false);
+  const [editMode, setEditMode] = useState(initialEditMode && !!handleBookMetadataUpdate);
   const [bookMeta, setBookMeta] = useState<BookMetadata | null>(null);
   const [bookTags, setBookTags] = useState<string[]>(book.tags ?? []);
   const [fileSize, setFileSize] = useState<number | null>(null);
@@ -158,6 +162,7 @@ const BookDetailModal: React.FC<BookDetailModalProps> = ({
 
   const handleCancelEdit = () => {
     resetToOriginal();
+    if (initialEditMode) return handleClose();
     setEditMode(false);
   };
 
@@ -172,6 +177,7 @@ const BookDetailModal: React.FC<BookDetailModalProps> = ({
       // temporary cover fields on editedMeta, so the view refreshes its cover.
       setDisplayBook(getBookWithUpdatedMetadata(book, editedMeta, savedTags));
       handleBookMetadataUpdate(book, editedMeta, savedTags);
+      if (initialEditMode) return handleClose();
       setEditMode(false);
     }
   };

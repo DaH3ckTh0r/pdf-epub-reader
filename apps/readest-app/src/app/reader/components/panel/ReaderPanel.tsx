@@ -1,10 +1,10 @@
 import clsx from 'clsx';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { MdClose } from 'react-icons/md';
 
 import { useEnv } from '@/context/EnvContext';
 import { useSettingsStore } from '@/store/settingsStore';
-import { useBookData } from '@/store/bookDataStore';
+import { useBookData, useBookDataStore } from '@/store/bookDataStore';
 import { useReaderStore } from '@/store/readerStore';
 import { useSidebarStore } from '@/store/sidebarStore';
 import { usePanelStore } from '@/store/panelStore';
@@ -29,7 +29,17 @@ const ReaderPanel: React.FC = () => {
   const { panelHeight, isPanelVisible, getPanelHeight, setPanelHeight, setPanelVisible } =
     usePanelStore();
   const bookData = useBookData(sideBarBookKey);
-  const book = bookData?.book;
+  // bookData.book is the snapshot taken when the reader opened the book; the
+  // page count of the layout on screen is in the live config (#5516). Only the
+  // total is selected, so a page turn does not re-render the panel.
+  const pageTotal = useBookDataStore((s) => s.getConfig(sideBarBookKey)?.progress?.[1]);
+  const snapshot = bookData?.book;
+  const withLiveProgress = () => {
+    const progress = useBookDataStore.getState().getConfig(sideBarBookKey)?.progress;
+    return snapshot && progress ? { ...snapshot, progress } : snapshot;
+  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const book = useMemo(withLiveProgress, [snapshot, pageTotal]);
   const [fileSize, setFileSize] = useState<number | null>(null);
 
   const isMobile = window.innerWidth < 640;
@@ -131,7 +141,7 @@ const ReaderPanel: React.FC = () => {
           book={book}
           metadata={book.metadata ?? null}
           fileSize={fileSize}
-          onEdit={() => eventDispatcher.dispatchSync('show-book-details', book)}
+          onEdit={() => eventDispatcher.dispatchSync('show-book-details', withLiveProgress())}
         />
       </div>
     </div>

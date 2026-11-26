@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import BookCard from '@/app/reader/components/sidebar/BookCard';
 import { Book } from '@/types/book';
@@ -94,6 +94,20 @@ const clickInfo = (container: HTMLElement) => {
 };
 
 describe('BookCard book details', () => {
+  const { innerWidth } = window;
+  const setWidth = (width: number) =>
+    Object.defineProperty(window, 'innerWidth', { value: width, configurable: true });
+  // The details button is for phones, which have no bottom panel: everywhere
+  // else the panel's Book Details tab shows them.
+  beforeEach(() => setWidth(390));
+  afterEach(() => setWidth(innerWidth));
+
+  it('has no details button on a tablet or desktop, where the panel shows them', () => {
+    setWidth(1024);
+    const { container } = render(<BookCard book={book} />);
+    expect(container.querySelector('button[aria-label="More Info"]')).toBeNull();
+  });
+
   // The reader holds the Book snapshot taken when the book was opened, so its
   // page count is the previous session's — or missing entirely on a first
   // read. Book Details must show the count for the current layout (#5516).
