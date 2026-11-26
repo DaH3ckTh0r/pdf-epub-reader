@@ -23,6 +23,17 @@ vi.mock('@/services/ai/providers/OpenRouterProvider', () => ({
   fetchOpenRouterModels: vi.fn(async () => []),
 }));
 
+vi.mock('@/components/settings/OllamaServerRow', () => ({
+  default: ({ baseUrl }: { baseUrl: string }) => <div data-testid='ollama-server'>{baseUrl}</div>,
+}));
+// Ollama's model list is fetched on mount; no server in tests.
+vi.stubGlobal(
+  'fetch',
+  vi.fn(async () => {
+    throw new Error('offline');
+  }),
+);
+
 import AIPanel from '@/components/settings/AIPanel';
 import { fetchOpenRouterModels } from '@/services/ai/providers/OpenRouterProvider';
 
@@ -121,5 +132,23 @@ describe('AIPanel providers', () => {
     fireEvent.click(screen.getByRole('button', { name: 'OpenAI' }));
 
     expect(screen.getByDisplayValue('https://api.openai.com/v1')).toBeTruthy();
+  });
+
+  it('offers to start the Ollama server on this computer', async () => {
+    renderPanel({ provider: 'ollama', ollamaBaseUrl: 'http://127.0.0.1:11434' });
+
+    expect((await screen.findByTestId('ollama-server')).textContent).toBe('http://127.0.0.1:11434');
+  });
+
+  it('does not offer to start a server on another machine', () => {
+    renderPanel({ provider: 'ollama', ollamaBaseUrl: 'http://gpu-box:11434' });
+
+    expect(screen.queryByTestId('ollama-server')).toBeNull();
+  });
+
+  it('offers to start Ollama for Claude embeddings too', () => {
+    renderPanel({ provider: 'anthropic', ollamaBaseUrl: 'http://localhost:11434' });
+
+    expect(screen.getByTestId('ollama-server')).toBeTruthy();
   });
 });

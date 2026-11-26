@@ -16,6 +16,7 @@ import type { AISettings, AIProviderName } from '@/services/ai/types';
 import { exportReedyMetricsBundle } from '@/services/reedy/instrumentation';
 import { isTauriAppPlatform } from '@/services/environment';
 import { BoxedList, SettingLabel, SettingsRow, SettingsSwitchRow } from './primitives';
+import OllamaServerRow from './OllamaServerRow';
 
 type ConnectionStatus = 'idle' | 'testing' | 'success' | 'error';
 
@@ -24,6 +25,9 @@ const OPENAI_COMPATIBLE_PRESETS = [
   { label: 'OpenRouter', url: 'https://openrouter.ai/api/v1' },
   { label: 'LM Studio', url: 'http://127.0.0.1:1234/v1' },
 ] as const;
+// Only a server on this computer can be started from here (desktop app).
+const LOCAL_URL = /^https?:\/\/(127\.0\.0\.1|localhost)(:\d+)?(\/|$)/;
+
 const AIPanel: React.FC = () => {
   const _ = useTranslation();
   const { envConfig, appService } = useEnv();
@@ -41,6 +45,8 @@ const AIPanel: React.FC = () => {
   const [ollamaModel, setOllamaModel] = useState(aiSettings.ollamaModel);
   const [ollamaEmbeddingModel, setOllamaEmbeddingModel] = useState(aiSettings.ollamaEmbeddingModel);
   const [ollamaModels, setOllamaModels] = useState<string[]>([]);
+  const canStartOllama =
+    enabled && isTauriAppPlatform() && !appService?.isMobile && LOCAL_URL.test(ollamaUrl);
   const [fetchingModels, setFetchingModels] = useState(false);
 
   // ---- Claude (Anthropic) state ----
@@ -363,6 +369,7 @@ const AIPanel: React.FC = () => {
               disabled={!enabled}
             />
           </div>
+          {canStartOllama && <OllamaServerRow baseUrl={ollamaUrl} onStarted={fetchOllamaModels} />}
           {ollamaModels.length > 0 ? (
             <>
               <div className='flex flex-col gap-2 py-3 pe-4'>
@@ -477,6 +484,7 @@ const AIPanel: React.FC = () => {
                   disabled={!enabled}
                 />
               </div>
+              {canStartOllama && <OllamaServerRow baseUrl={ollamaUrl} />}
               <div className='flex flex-col gap-2 pe-4 py-3'>
                 <SettingLabel>{_('Embedding Model')}</SettingLabel>
                 <input

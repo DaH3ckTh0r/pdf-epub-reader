@@ -82,6 +82,9 @@ fn main() {
             "localsend_cancel_receive",
             "localsend_send_files",
             "localsend_cancel_send",
+            "ollama_server_status",
+            "start_ollama_server",
+            "stop_ollama_server",
         ]),
     ))
     .expect("failed to run tauri-build");

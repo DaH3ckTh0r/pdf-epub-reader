@@ -58,6 +58,8 @@ mod localsend;
 mod macos;
 mod media_proxy;
 mod mobi_parser;
+#[cfg(desktop)]
+mod ollama_server;
 mod parser_common;
 mod pdf_parser;
 mod range_file;
@@ -686,6 +688,12 @@ pub fn run() {
             localsend::commands::localsend_cancel_send,
             #[cfg(desktop)]
             spawn_fresh_browser::spawn_fresh_browser,
+            #[cfg(desktop)]
+            ollama_server::ollama_server_status,
+            #[cfg(desktop)]
+            ollama_server::start_ollama_server,
+            #[cfg(desktop)]
+            ollama_server::stop_ollama_server,
         ])
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_persisted_scope::init())
@@ -792,6 +800,8 @@ pub fn run() {
                 app.manage(discord_client);
             }
             app.manage(localsend::LocalSendState::default());
+            #[cfg(desktop)]
+            app.manage(ollama_server::OllamaServerState::default());
 
             #[cfg(desktop)]
             {
@@ -1069,6 +1079,11 @@ pub fn run() {
         .run(
             #[allow(unused_variables)]
             |app_handle, event| {
+                // The Ollama server started from the AI settings quits with the app.
+                #[cfg(desktop)]
+                if let tauri::RunEvent::Exit = event {
+                    app_handle.state::<ollama_server::OllamaServerState>().stop();
+                }
                 #[cfg(target_os = "macos")]
                 match event {
                     tauri::RunEvent::Opened { urls } => {
