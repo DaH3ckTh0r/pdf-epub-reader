@@ -77,6 +77,8 @@ export interface ReadSettings {
   notebookWidth: string;
   isNotebookPinned: boolean;
   notebookActiveTab: NotebookTab;
+  panelHeight: string;
+  isPanelVisible: boolean;
   translationProvider: string;
   translateTargetLang: string;
   /**

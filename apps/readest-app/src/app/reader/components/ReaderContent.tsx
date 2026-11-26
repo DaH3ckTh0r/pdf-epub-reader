@@ -50,6 +50,7 @@ import useBookShortcuts from '../hooks/useBookShortcuts';
 import Spinner from '@/components/Spinner';
 import SideBar from './sidebar/SideBar';
 import Notebook from './notebook/Notebook';
+import ReaderPanel from './panel/ReaderPanel';
 import LocalSendManager from '@/components/localsend/LocalSendManager';
 import BooksGrid from './BooksGrid';
 import SettingsDialog from '@/components/settings/SettingsDialog';
@@ -485,11 +486,17 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
   return (
     <div className='reader-content full-height flex'>
       <SideBar />
-      <BooksGrid
-        bookKeys={bookKeys}
-        onCloseBook={handleCloseBook}
-        onGoToLibrary={handleCloseBooksToLibrary}
-      />
+      {/* VS Code's layout: the panel sits under the books, between the sidebars. */}
+      <div className='flex h-full min-w-0 grow flex-col'>
+        <div className='relative flex min-h-0 flex-1'>
+          <BooksGrid
+            bookKeys={bookKeys}
+            onCloseBook={handleCloseBook}
+            onGoToLibrary={handleCloseBooksToLibrary}
+          />
+        </div>
+        <ReaderPanel />
+      </div>
       {isSettingsDialogOpen && <SettingsDialog bookKey={settingsDialogBookKey} />}
       {audiobookBookKey && getBookData(audiobookBookKey)?.bookDoc && (
         <AudiobookPairingDialog

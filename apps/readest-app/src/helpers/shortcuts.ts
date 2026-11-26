@@ -28,6 +28,11 @@ const DEFAULT_SHORTCUTS = {
     description: _('Toggle Notebook'),
     section: 'General',
   },
+  onTogglePanel: {
+    keys: ['ctrl+j', 'cmd+j'],
+    description: _('Toggle Panel'),
+    section: 'General',
+  },
   onShowSearchBar: {
     keys: ['ctrl+f', 'cmd+f'],
     description: _('Search in Book'),

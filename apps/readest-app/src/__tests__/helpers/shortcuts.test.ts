@@ -359,3 +359,10 @@ describe('macOS command bindings', () => {
     expect(ctrlOnlyOnMac).toEqual([]);
   });
 });
+
+describe('Panel shortcut', () => {
+  it('toggles the bottom panel with Ctrl+J / Cmd+J, as VS Code does', async () => {
+    const shortcuts = await getDefaults();
+    expect(shortcuts.onTogglePanel.keys).toEqual(['ctrl+j', 'cmd+j']);
+  });
+});

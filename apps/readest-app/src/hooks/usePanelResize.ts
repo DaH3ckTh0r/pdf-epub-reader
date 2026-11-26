@@ -1,7 +1,9 @@
 import { DragKey, useDrag } from '@/hooks/useDrag';
 
 interface PanelResizeOptions {
-  side: 'start' | 'end';
+  // 'bottom' resizes a panel along its top edge; min/max and the returned value
+  // are then fractions of the window height.
+  side: 'start' | 'end' | 'bottom';
   minWidth: number;
   maxWidth: number;
   getWidth: () => string;
@@ -22,10 +24,13 @@ export const usePanelResize = ({
     return side === 'start' ? !isRtl : isRtl;
   };
 
-  const handleDragMove = (data: { clientX: number }) => {
-    const fraction = isPhysicallyLeft()
-      ? data.clientX / window.innerWidth
-      : 1 - data.clientX / window.innerWidth;
+  const handleDragMove = (data: { clientX: number; clientY: number }) => {
+    const fraction =
+      side === 'bottom'
+        ? 1 - data.clientY / window.innerHeight
+        : isPhysicallyLeft()
+          ? data.clientX / window.innerWidth
+          : 1 - data.clientX / window.innerWidth;
     const newWidth = Math.max(minWidth, Math.min(maxWidth, fraction));
     onResize(toPercent(newWidth));
   };
@@ -35,8 +40,8 @@ export const usePanelResize = ({
     let newWidth = currentWidth;
 
     const left = isPhysicallyLeft();
-    const growKey: DragKey = left ? 'ArrowRight' : 'ArrowLeft';
-    const shrinkKey: DragKey = left ? 'ArrowLeft' : 'ArrowRight';
+    const growKey: DragKey = side === 'bottom' ? 'ArrowUp' : left ? 'ArrowRight' : 'ArrowLeft';
+    const shrinkKey: DragKey = side === 'bottom' ? 'ArrowDown' : left ? 'ArrowLeft' : 'ArrowRight';
 
     if (data.key === growKey) {
       newWidth = Math.min(maxWidth, currentWidth + data.step);

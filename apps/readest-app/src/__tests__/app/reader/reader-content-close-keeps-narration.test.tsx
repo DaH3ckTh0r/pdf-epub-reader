@@ -83,6 +83,7 @@ vi.mock('@/helpers/openWith', () => ({
 vi.mock('@/utils/discord', () => ({ clearDiscordPresence: vi.fn() }));
 vi.mock('@/app/reader/components/sidebar/SideBar', () => ({ default: () => null }));
 vi.mock('@/app/reader/components/notebook/Notebook', () => ({ default: () => null }));
+vi.mock('@/app/reader/components/panel/ReaderPanel', () => ({ default: () => null }));
 vi.mock('@/app/reader/components/notebook/NotebookTransitionAlert', () => ({
   default: () => null,
 }));
