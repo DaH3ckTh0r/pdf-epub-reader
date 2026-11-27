@@ -13,6 +13,7 @@ import { type FC, memo, useState } from 'react';
 import { CheckIcon, CopyIcon } from 'lucide-react';
 
 import { TooltipIconButton } from './TooltipIconButton';
+import { MermaidSyntaxHighlighter } from './MermaidDiagram';
 import { cn } from '@/utils/tailwind';
 
 const MarkdownTextImpl = () => {
@@ -21,11 +22,15 @@ const MarkdownTextImpl = () => {
       remarkPlugins={[remarkGfm]}
       className='aui-md'
       components={defaultComponents}
+      componentsByLanguage={MERMAID}
     />
   );
 };
 
 export const MarkdownText = memo(MarkdownTextImpl);
+
+// ```mermaid blocks are drawn as diagrams.
+const MERMAID = { mermaid: { SyntaxHighlighter: MermaidSyntaxHighlighter } };
 
 const CodeHeader: FC<CodeHeaderProps> = ({ language, code }) => {
   const { isCopied, copyToClipboard } = useCopyToClipboard();

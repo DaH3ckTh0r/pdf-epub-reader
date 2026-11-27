@@ -1,4 +1,5 @@
 import { getAssistantRole, type AssistantRoleId } from '@/services/ai/roles';
+import { MERMAID_DIAGRAM_SKILL } from '@/services/ai/skills/mermaidDiagrams';
 import type { PromptLayer } from './types';
 
 /**
@@ -33,4 +34,4 @@ Never invoke navigate or write tools without the user's explicit request.`;
 
 /** The agent's policy: the selected role is its identity, then its rules. */
 export const buildAgentPolicy = (roleId: AssistantRoleId | undefined): string =>
-  `${getAssistantRole(roleId).instructions}\n\n${AGENT_RULES}`;
+  `${getAssistantRole(roleId).instructions}\n\n${AGENT_RULES}\n\n${MERMAID_DIAGRAM_SKILL.instructions}`;

@@ -4,6 +4,7 @@ import { getAIProvider } from '../providers';
 import { aiLogger } from '../logger';
 import { buildSystemPrompt } from '../prompts';
 import { getAssistantRole, type AssistantRoleId } from '../roles';
+import { MERMAID_DIAGRAM_SKILL } from '../skills/mermaidDiagrams';
 import type { AISettings, ScoredChunk } from '../types';
 import type { RetrievalBackend } from './retrievalBackend';
 import type { ReedySourceStore } from './reedySourceStore';
@@ -194,7 +195,9 @@ Tool results have a \`status\` field. React per status:
   - 'empty_index'     : tell the user "this book contains no extractable text (it may be an image-only PDF or scanned book) so Reedy can't answer questions about its content."
   - 'stale_index'     : tell the user "the index for this book uses a different embedding model than your current setting; re-index from settings to use Reedy with the new model."
   - 'degraded'        : answer with what you got; mention "vector search was temporarily unavailable, results are from text matching only."
-  - 'budget_exceeded' : finalize your answer with the passages you already have; do not call lookupPassage again this turn.`;
+  - 'budget_exceeded' : finalize your answer with the passages you already have; do not call lookupPassage again this turn.
+
+${MERMAID_DIAGRAM_SKILL.instructions}`;
 }
 
 function chunksToRetrieved(chunks: ScoredChunk[]): RetrievedChunk[] {

@@ -3,6 +3,7 @@
 import { memo } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { MermaidDiagram } from '@/components/assistant/MermaidDiagram';
 
 /**
  * User-message text rendering. Bare react-markdown with GFM but no
@@ -77,11 +78,24 @@ export const AssistantTextPart = memo(function AssistantTextPart({ text }: { tex
             }
             return <code className={className}>{children}</code>;
           },
-          pre: ({ children }) => (
-            <pre className='bg-base-300/40 my-2 overflow-auto rounded-md px-3 py-2 font-mono text-xs'>
-              {children}
-            </pre>
-          ),
+          pre: ({ children, node }) => {
+            // ```mermaid blocks are drawn as diagrams.
+            const block = node?.children[0];
+            const lang = block?.type === 'element' ? block.properties?.['className'] : undefined;
+            if (
+              Array.isArray(lang) &&
+              lang.includes('language-mermaid') &&
+              block?.type === 'element'
+            ) {
+              const code = block.children.map((c) => (c.type === 'text' ? c.value : '')).join('');
+              return <MermaidDiagram code={code.trimEnd()} />;
+            }
+            return (
+              <pre className='bg-base-300/40 my-2 overflow-auto rounded-md px-3 py-2 font-mono text-xs'>
+                {children}
+              </pre>
+            );
+          },
         }}
       >
         {text}

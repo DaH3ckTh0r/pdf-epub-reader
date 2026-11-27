@@ -373,6 +373,9 @@ importers:
       marked-katex-extension:
         specifier: ^5.1.13
         version: 5.1.13(katex@0.18.11)(marked@15.0.12)
+      mermaid:
+        specifier: '>=11.16.1 <12'
+        version: 11.16.1
       music-metadata:
         specifier: 12.1.0
         version: 12.1.0
