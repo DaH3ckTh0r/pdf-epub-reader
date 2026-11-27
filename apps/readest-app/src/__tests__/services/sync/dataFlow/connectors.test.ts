@@ -11,7 +11,6 @@ import {
 } from '@/services/sync/dataFlow/connectors';
 import { BookOrbitClient } from '@/services/bookorbit/BookOrbitClient';
 import { readFlowState } from '@/services/sync/dataFlow/log';
-import { fetchWithAuth } from '@/utils/fetch';
 
 vi.mock('@tauri-apps/plugin-http', () => ({ fetch: vi.fn() }));
 vi.mock('@/utils/fetch', () => ({ fetchWithAuth: vi.fn() }));
@@ -242,37 +241,6 @@ describe('getFlowConnectors', () => {
     h.tauri = false;
 
     expect(connector).toMatchObject({ sources: ['books'], sinks: ['books'] });
-  });
-
-  it('shows Send to Readest only when this device drains the inbox', () => {
-    expect(byId(context({ signedIn: true }), 'send')).toMatchObject({ sources: ['books'] });
-
-    localStorage.setItem('readest-send-drain-enabled', 'false');
-    expect(byId(context({ signedIn: true }), 'send')).toBeUndefined();
-  });
-});
-
-describe('Send to Readest connection check', () => {
-  const sendConnector = () => byId(context({ signedIn: true }), 'send')!;
-
-  beforeEach(() => localStorage.clear());
-
-  it('reads the inbox and never claims from it', async () => {
-    vi.mocked(fetchWithAuth).mockResolvedValue({ ok: true } as Response);
-
-    expect(await sendConnector().check()).toEqual({ ok: true });
-
-    const [url, init] = vi.mocked(fetchWithAuth).mock.calls.at(-1)!;
-    expect(String(url)).toMatch(/\/send\/inbox$/);
-    expect(init?.method).toBe('GET');
-  });
-
-  it('fails when the inbox refuses', async () => {
-    vi.mocked(fetchWithAuth).mockRejectedValue(new Error('Not authenticated'));
-
-    await runConnectionCheck(sendConnector());
-
-    expect(readFlowState().checks.send).toMatchObject({ ok: false, message: 'Not authenticated' });
   });
 });
 

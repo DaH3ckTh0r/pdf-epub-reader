@@ -11,8 +11,7 @@ import { clipPageWithSignInFallback, isClipCancelled } from '@/services/send/cli
 import type { ConvertedBook } from '@/services/send/conversion/types';
 import { eventDispatcher } from '@/utils/event';
 import { createTextBookFile } from '@/utils/txt';
-import { parseAnnotationDeepLink, parseDeviceLinkDeepLink } from '@/utils/deeplink';
-import { parseShareDeepLink } from '@/utils/share';
+import { parseAnnotationDeepLink } from '@/utils/deeplink';
 import { useTranslation } from './useTranslation';
 
 interface ClipOptions {
@@ -82,7 +81,6 @@ async function convertSharedHtml(url: string, htmlFile: string): Promise<Convert
  * Filter rules — only act on URLs that are:
  *   - http(s) (not file://, content://, omnilector://, blob:, data:)
  *   - NOT an annotation deep link (those go to useOpenLaunchLinks)
- *   - NOT a reader sign-in link (those go to useOpenDeviceLink)
  *
  * Failures surface as toasts. Successful clips show "Saving article…"
  * then "Saved to your library." once `ingestFile` completes.
@@ -231,14 +229,6 @@ export function useClipUrlIngress() {
       // Annotation deep links can come over https (web.readest.com).
       // Skip them — useOpenLaunchLinks owns that path.
       if (parseAnnotationDeepLink(url)) return;
-      // Share links (https://web.readest.com/s/{token}) also arrive over https.
-      // Skip them — useOpenShareLink owns that path. Without this guard the
-      // share landing URL is run through the article clipper instead of
-      // importing the shared book.
-      if (parseShareDeepLink(url)) return;
-      // Reader sign-in links (https://web.readest.com/link?code=…) open the
-      // /link page; useOpenDeviceLink owns that path.
-      if (parseDeviceLinkDeepLink(url)) return;
       void clipAndImport(url);
     };
 

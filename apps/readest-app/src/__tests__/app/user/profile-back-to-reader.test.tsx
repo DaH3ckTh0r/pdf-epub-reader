@@ -58,7 +58,6 @@ vi.mock('@/app/user/components/UserInfo', () => ({ default: () => null }));
 vi.mock('@/app/user/components/UsageStats', () => ({ default: () => null }));
 vi.mock('@/app/user/components/PlansComparison', () => ({ default: () => null }));
 vi.mock('@/app/user/components/StorageManager', () => ({ default: () => null }));
-vi.mock('@/app/user/components/SharedLinksSection', () => ({ default: () => null }));
 vi.mock('@/app/user/components/SyncPassphraseSection', () => ({
   SyncPassphraseSection: () => null,
 }));

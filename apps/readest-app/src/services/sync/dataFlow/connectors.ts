@@ -3,7 +3,7 @@ import type { ABSServer } from '@/types/audiobookshelf';
 import type { OPDSCatalog } from '@/types/opds';
 import type { KOSyncStrategy, SystemSettings } from '@/types/settings';
 import type { UserPlan } from '@/types/quota';
-import { getAPIBaseUrl, isTauriAppPlatform } from '@/services/environment';
+import { isTauriAppPlatform } from '@/services/environment';
 import { createAbsClient } from '@/services/audiobookshelf/createClient';
 import { BookOrbitClient } from '@/services/bookorbit/BookOrbitClient';
 import { GrimmoryClient } from '@/services/grimmory/GrimmoryClient';
@@ -18,7 +18,6 @@ import { NotionClient } from '@/services/notion';
 import { checkCatalogFeed } from '@/services/opds/feedChecker';
 import { PageboundClient, type PageboundSession } from '@/services/pagebound';
 import { ReadwiseClient } from '@/services/readwise';
-import { isInboxDrainEnabled } from '@/services/send/devicePrefs';
 import { checkFileSyncBackend } from '@/services/sync/file/providerRegistry';
 import { canBackendRun } from '@/services/sync/file/runLibrarySync';
 import {
@@ -32,7 +31,6 @@ import { isSyncCategoryEnabled } from '@/services/sync/syncCategories';
 import { SyncClient } from '@/libs/sync';
 import { useLocalSendStore } from '@/store/localsendStore';
 import { useSettingsStore } from '@/store/settingsStore';
-import { fetchWithAuth } from '@/utils/fetch';
 import { stubTranslation as _ } from '@/utils/misc';
 import { recordConnectionCheck } from './log';
 import type { ConnectionCheck, ConnectorId, FlowKind } from './types';
@@ -254,20 +252,6 @@ const contentConnectors = (ctx: ConnectorContext): FlowConnector[] => {
       sources: ['books'],
       sinks: [],
       check: async () => passes((await Promise.all(catalogs.map(checkCatalogFeed))).every(Boolean)),
-    });
-  }
-  if (ctx.signedIn && isInboxDrainEnabled()) {
-    connectors.push({
-      id: 'send',
-      title: _('Send to Readest'),
-      sources: ['books'],
-      sinks: [],
-      // Lists the inbox rather than calling /send/inbox/claim: a claim leases
-      // the oldest item and can't be handed back. The drainer reports real claims.
-      check: async () => {
-        await fetchWithAuth(`${getAPIBaseUrl()}/send/inbox`, { method: 'GET' });
-        return { ok: true };
-      },
     });
   }
   if (isTauriAppPlatform() && isLocalSendEnabled()) {

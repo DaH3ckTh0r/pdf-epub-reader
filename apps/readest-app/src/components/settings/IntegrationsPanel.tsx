@@ -11,7 +11,6 @@ import {
   RiFileList3Line,
   RiMarkdownLine,
   RiDiscordLine,
-  RiSendPlaneLine,
   RiWifiLine,
   RiCloudLine,
   RiCloudFill,
@@ -58,7 +57,6 @@ import HardcoverForm from './integrations/HardcoverForm';
 import PageboundForm from './integrations/PageboundForm';
 import NotionForm from './integrations/NotionForm';
 import ObsidianForm from './integrations/ObsidianForm';
-import SendToReadestForm from './integrations/SendToReadestForm';
 import LocalSendForm from './integrations/LocalSendForm';
 import WebDAVForm from './integrations/WebDAVForm';
 import GoogleDriveForm from './integrations/GoogleDriveForm';
@@ -104,7 +102,6 @@ type SubPage =
   | 'obsidian'
   | 'opds'
   | 'audiobookshelf'
-  | 'send'
   | 'localsend'
   | 'data-flow'
   | null;
@@ -247,7 +244,6 @@ const IntegrationsPanel: React.FC = () => {
       requestedSubPage === 'notion' ||
       requestedSubPage === 'opds' ||
       requestedSubPage === 'audiobookshelf' ||
-      requestedSubPage === 'send' ||
       requestedSubPage === 'localsend'
     ) {
       setSubPage(requestedSubPage);
@@ -518,13 +514,6 @@ const IntegrationsPanel: React.FC = () => {
     );
   if (subPage === 'data-flow')
     return <DataFlowPage onBack={() => setSubPage(null)} onOpenSettings={setSubPage} />;
-
-  if (subPage === 'send')
-    return (
-      <div className='my-4 w-full'>
-        <SendToReadestForm onBack={() => setSubPage(null)} />
-      </div>
-    );
 
   const flowProblems = flowConnectors.filter(
     ({ id }) => getConnectorHealth(flowState, id) === 'failed',
@@ -915,12 +904,6 @@ const IntegrationsPanel: React.FC = () => {
               title={_('Audiobookshelf')}
               status={absStatus}
               onClick={() => setSubPage('audiobookshelf')}
-            />
-            <IntegrationRow
-              icon={RiSendPlaneLine}
-              title={_('Send to Readest')}
-              status={_('Email books to your library')}
-              onClick={() => setSubPage('send')}
             />
           </div>
         </div>

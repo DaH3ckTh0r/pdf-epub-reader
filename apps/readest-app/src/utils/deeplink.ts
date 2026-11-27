@@ -141,28 +141,6 @@ export const buildBookAppLink = (bookHash: string, cfi?: string): string =>
   `omnilector://book/${encodeURIComponent(bookHash)}${cfi ? `?cfi=${encodeURIComponent(cfi)}` : ''}`;
 
 /**
- * Parse a CrossPoint reader sign-in link: `https://web.readest.com/link?code=…`
- * (from the Readest card on the reader's web Settings page) or
- * `omnilector://link?code=…` (from the web /link page). The code may be empty.
- */
-export const parseDeviceLinkDeepLink = (url: string): { code: string } | null => {
-  let parsed: URL;
-  try {
-    parsed = new URL(url);
-  } catch {
-    return null;
-  }
-  const path = parsed.pathname.replace(/\/+$/, '');
-  const isAppLink = parsed.protocol === 'omnilector:' && parsed.host === 'link' && path === '';
-  const isWebLink =
-    (parsed.protocol === 'https:' || parsed.protocol === 'http:') &&
-    parsed.host === 'web.readest.com' &&
-    path === '/link';
-  if (!isAppLink && !isWebLink) return null;
-  return { code: parsed.searchParams.get('code') ?? '' };
-};
-
-/**
  * Parse an incoming `omnilector://widget-group/{groupBy}/{groupId}` deep link (a
  * "browse groups" tile tap), where `groupId` is the group's Library id.
  */

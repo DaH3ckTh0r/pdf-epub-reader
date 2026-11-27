@@ -27,7 +27,6 @@ describe('getBookContextMenuItemIds', () => {
       'showInFinder',
       'searchGoodreads',
       'upload',
-      'share',
       'delete',
     ]);
   });
@@ -89,7 +88,6 @@ describe('getBookContextMenuItemIds', () => {
       'showInFinder',
       'searchGoodreads',
       'upload',
-      'share',
       'delete',
     ]);
   });
@@ -106,7 +104,6 @@ describe('getBookContextMenuItemIds', () => {
       'showInFinder',
       'searchGoodreads',
       'upload',
-      'share',
       'delete',
     ]);
   });
@@ -122,7 +119,6 @@ describe('getBookContextMenuItemIds', () => {
       'showInFinder',
       'searchGoodreads',
       'upload',
-      'share',
       'delete',
     ]);
   });
@@ -138,12 +134,11 @@ describe('getBookContextMenuItemIds', () => {
       'showInFinder',
       'searchGoodreads',
       'download',
-      'share',
       'delete',
     ]);
   });
 
-  it('omits download/upload/share for a book that is neither downloaded nor uploaded', () => {
+  it('omits download/upload for a book that is neither downloaded nor uploaded', () => {
     const book = createBook({ filePath: '/some/external/file.epub' });
     expect(getBookContextMenuItemIds(book)).toEqual([
       'select',

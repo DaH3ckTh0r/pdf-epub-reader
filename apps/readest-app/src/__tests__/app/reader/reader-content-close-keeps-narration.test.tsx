@@ -105,7 +105,6 @@ vi.mock('@/app/reader/components/pagebound/PageboundLinkDialog', () => ({
 vi.mock('@/components/localsend/LocalSendManager', () => ({ default: () => null }));
 vi.mock('@/components/settings/SettingsDialog', () => ({ default: () => null }));
 vi.mock('@/components/metadata', () => ({ BookDetailModal: () => null }));
-vi.mock('@/app/library/components/ShareBookDialog', () => ({ default: () => null }));
 
 import ReaderContent from '@/app/reader/components/ReaderContent';
 import { ttsSessionManager } from '@/services/tts/TTSSessionManager';

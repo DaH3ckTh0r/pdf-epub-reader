@@ -20,7 +20,6 @@ import {
   RiMicrosoftLine,
   RiPlanetLine,
   RiRssLine,
-  RiSendPlaneLine,
   RiSubtractLine,
   RiWifiLine,
 } from 'react-icons/ri';
@@ -66,7 +65,6 @@ const ICONS: Record<ConnectorId, React.ElementType> = {
   audiobookshelf: RiHeadphoneLine,
   opds: RiRssLine,
   localsend: RiWifiLine,
-  send: RiSendPlaneLine,
   webdav: RiCloudLine,
   gdrive: RiGoogleLine,
   s3: RiDatabase2Line,

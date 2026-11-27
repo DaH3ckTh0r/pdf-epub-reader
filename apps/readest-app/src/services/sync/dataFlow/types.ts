@@ -19,7 +19,6 @@ export type ConnectorId =
   | 'audiobookshelf'
   | 'opds'
   | 'localsend'
-  | 'send'
   | FileSyncBackendKind;
 
 export interface ConnectionCheck {
