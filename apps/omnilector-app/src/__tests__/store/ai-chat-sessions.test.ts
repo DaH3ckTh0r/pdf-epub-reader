@@ -19,7 +19,10 @@ vi.mock('@/services/ai/storage/aiStore', () => ({
     saveMessage: vi.fn(async (msg: AIMessage) => {
       h.messages.push(msg);
     }),
-    deleteConversation: vi.fn(async () => {}),
+    deleteConversation: vi.fn(async (id: string) => {
+      h.conversations = h.conversations.filter((c) => c.id !== id);
+      h.messages = h.messages.filter((m) => m.conversationId !== id);
+    }),
     updateConversationTitle: vi.fn(async () => {}),
   },
 }));
@@ -88,5 +91,39 @@ describe('aiChatStore sessions', () => {
     expect(saved.summary).toBe('They discussed chapter 1.');
     expect(saved.summaryMessageCount).toBe(4);
     expect(useAIChatStore.getState().conversations[0]!.summary).toBe('They discussed chapter 1.');
+  });
+
+  test('deleting the session on screen clears the thread', async () => {
+    const id = await useAIChatStore.getState().createConversation('book1', 'Q');
+    const key = useAIChatStore.getState().threadKey;
+
+    await useAIChatStore.getState().deleteConversation(id);
+
+    const state = useAIChatStore.getState();
+    expect(state.conversations).toEqual([]);
+    expect(state.activeConversationId).toBeNull();
+    expect(state.threadKey).toBe(key + 1);
+  });
+
+  // Sessions belong to a book: opening another book must not keep adding to
+  // the previous book's session.
+  test("loading another book's sessions drops the previous book's session", async () => {
+    await useAIChatStore.getState().createConversation('book1', 'About book 1');
+    h.conversations.push({
+      id: 'b2',
+      bookHash: 'book2',
+      title: 'About book 2',
+      createdAt: 0,
+      updatedAt: 0,
+    });
+    const key = useAIChatStore.getState().threadKey;
+
+    await useAIChatStore.getState().loadConversations('book2');
+
+    const state = useAIChatStore.getState();
+    expect(state.activeConversationId).toBeNull();
+    expect(state.messages).toEqual([]);
+    expect(state.conversations.map((c) => c.title)).toEqual(['About book 2']);
+    expect(state.threadKey).toBe(key + 1);
   });
 });

@@ -45,11 +45,20 @@ export const useAIChatStore = create<AIChatState>((set, get) => ({
     set({ isLoadingHistory: true });
     try {
       const conversations = await aiStore.getConversations(bookHash);
-      set({
-        conversations,
-        currentBookHash: bookHash,
-        isLoadingHistory: false,
-      });
+      // Sessions belong to their book: another book starts with no session
+      // open, so its chat isn't saved into the previous book's session.
+      set((s) =>
+        s.currentBookHash === bookHash
+          ? { conversations, isLoadingHistory: false }
+          : {
+              conversations,
+              currentBookHash: bookHash,
+              isLoadingHistory: false,
+              activeConversationId: null,
+              messages: [],
+              threadKey: s.threadKey + 1,
+            },
+      );
     } catch {
       set({ isLoadingHistory: false });
     }
@@ -132,10 +141,13 @@ export const useAIChatStore = create<AIChatState>((set, get) => ({
 
     if (currentBookHash) {
       const conversations = await aiStore.getConversations(currentBookHash);
-      set({
+      set((s) => ({
         conversations,
-        ...(activeConversationId === id ? { activeConversationId: null, messages: [] } : {}),
-      });
+        // The thread on screen showed the deleted session: start a new chat.
+        ...(activeConversationId === id
+          ? { activeConversationId: null, messages: [], threadKey: s.threadKey + 1 }
+          : {}),
+      }));
     }
   },
 

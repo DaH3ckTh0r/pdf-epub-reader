@@ -7,6 +7,11 @@ import { DEFAULT_AI_SETTINGS } from '@/services/ai/constants';
 const h = vi.hoisted(() => ({
   summarize: vi.fn(async () => 'They met the Cheshire Cat.'),
   model: { __mock: 'model' },
+  ask: vi.fn(async () => true),
+  saveFile: vi.fn(async () => true),
+  generate: vi.fn(async () => '# Rabbit hole\n\n## References\n\n- ref\n'),
+  print: vi.fn(),
+  book: { hash: 'book1', title: 'Alice in Wonderland', author: 'Lewis Carroll' },
 }));
 
 vi.mock('@/hooks/useTranslation', () => ({
@@ -24,7 +29,15 @@ vi.mock('@/services/ai/sessions', async (importOriginal) => ({
   summarizeConversation: h.summarize,
 }));
 
+vi.mock('@/context/EnvContext', () => ({
+  useEnv: () => ({ appService: { ask: h.ask, saveFile: h.saveFile } }),
+}));
+vi.mock('@/services/ai/sessionDocument', () => ({ generateSessionDocument: h.generate }));
+vi.mock('@/utils/printDocument', () => ({ printMarkdown: h.print }));
+
 import { useAIChatStore } from '@/store/aiChatStore';
+import { useBookDataStore } from '@/store/bookDataStore';
+import { useNotebookDocumentStore } from '@/store/notebookDocumentStore';
 import SessionBar from '@/app/reader/components/notebook/SessionBar';
 
 const conv = (id: string, title: string, extra: Partial<AIConversation> = {}): AIConversation => ({
@@ -47,6 +60,7 @@ const msg = (id: string, role: 'user' | 'assistant', usage?: AIMessage['usage'])
 const setActiveConversation = vi.fn(async () => {});
 const loadConversations = vi.fn(async () => {});
 const setConversationSummary = vi.fn(async () => {});
+const deleteConversation = vi.fn(async () => {});
 
 beforeEach(() => {
   useAIChatStore.setState({
@@ -61,7 +75,17 @@ beforeEach(() => {
     setActiveConversation,
     loadConversations,
     setConversationSummary,
+    deleteConversation,
   });
+  useBookDataStore.setState({
+    booksData: { book1: { book: h.book } } as unknown as ReturnType<
+      typeof useBookDataStore.getState
+    >['booksData'],
+  });
+  useNotebookDocumentStore.setState((s) => ({
+    ...s,
+    sessions: { book1: { content: 'My note about the rabbit.' } } as unknown as typeof s.sessions,
+  }));
 });
 afterEach(() => {
   cleanup();
@@ -131,5 +155,77 @@ describe('SessionBar', () => {
 
     expect(screen.getByRole('button', { name: 'Compact' })).toHaveProperty('disabled', true);
     expect(screen.queryByTestId('session-usage')).toBeNull();
+  });
+
+  it("lists only this book's sessions", () => {
+    useAIChatStore.setState({
+      conversations: [conv('c1', 'Rabbit hole'), conv('x', 'Other book', { bookHash: 'book2' })],
+    });
+    render(<SessionBar bookHash='book1' />);
+
+    expect([...sessionSelect().options].map((o) => o.textContent)).toEqual([
+      'New chat',
+      'Rabbit hole',
+    ]);
+  });
+
+  it('deletes the session after confirming', async () => {
+    render(<SessionBar bookHash='book1' />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete session' }));
+
+    await waitFor(() => expect(deleteConversation).toHaveBeenCalledWith('c1'));
+    expect(h.ask).toHaveBeenCalled();
+  });
+
+  it('keeps the session when deleting is cancelled', async () => {
+    h.ask.mockResolvedValueOnce(false);
+    render(<SessionBar bookHash='book1' />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete session' }));
+
+    await waitFor(() => expect(h.ask).toHaveBeenCalled());
+    expect(deleteConversation).not.toHaveBeenCalled();
+  });
+
+  it('exports the session as a Markdown document built from it and the notes', async () => {
+    render(<SessionBar bookHash='book1' />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Export session' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Markdown' }));
+
+    await waitFor(() => expect(h.saveFile).toHaveBeenCalled());
+    expect(h.generate).toHaveBeenCalledWith(h.model, {
+      book: h.book,
+      messages: useAIChatStore.getState().messages,
+      notes: 'My note about the rabbit.',
+    });
+    expect(h.saveFile).toHaveBeenCalledWith(
+      'Alice in Wonderland - Rabbit hole.md',
+      '# Rabbit hole\n\n## References\n\n- ref\n',
+      { mimeType: 'text/markdown' },
+    );
+  });
+
+  it('exports the session as a PDF through the print dialog', async () => {
+    render(<SessionBar bookHash='book1' />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Export session' }));
+    fireEvent.click(screen.getByRole('button', { name: 'PDF' }));
+
+    await waitFor(() =>
+      expect(h.print).toHaveBeenCalledWith(
+        '# Rabbit hole\n\n## References\n\n- ref\n',
+        'Alice in Wonderland - Rabbit hole',
+      ),
+    );
+  });
+
+  it('has nothing to delete or export in a new chat', () => {
+    useAIChatStore.setState({ activeConversationId: null, messages: [] });
+    render(<SessionBar bookHash='book1' />);
+
+    expect(screen.getByRole('button', { name: 'Delete session' })).toHaveProperty('disabled', true);
+    expect(screen.getByRole('button', { name: 'Export session' })).toHaveProperty('disabled', true);
   });
 });
