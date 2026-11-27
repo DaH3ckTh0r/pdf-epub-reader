@@ -126,4 +126,59 @@ describe('aiChatStore sessions', () => {
     expect(state.conversations.map((c) => c.title)).toEqual(['About book 2']);
     expect(state.threadKey).toBe(key + 1);
   });
+
+  // Folders: a session moves into a folder path; renaming or deleting a
+  // folder updates every session under it (deleting removes that level).
+  describe('folders', () => {
+    const seed = () => {
+      h.conversations = [
+        { id: 's1', bookHash: 'book1', title: 'One', createdAt: 0, updatedAt: 0 },
+        { id: 's2', bookHash: 'book1', title: 'Two', createdAt: 0, updatedAt: 0, folder: 'A/B' },
+        {
+          id: 's3',
+          bookHash: 'book1',
+          title: 'Three',
+          createdAt: 0,
+          updatedAt: 0,
+          folder: 'A/B/C',
+        },
+        { id: 'x', bookHash: 'book2', title: 'Other', createdAt: 0, updatedAt: 0, folder: 'A/B' },
+      ];
+      useAIChatStore.setState({
+        currentBookHash: 'book1',
+        conversations: h.conversations.filter((c) => c.bookHash === 'book1'),
+      });
+    };
+    const folderOf = (id: string) => h.conversations.find((c) => c.id === id)!.folder;
+
+    test('moves a session into a folder, or back to the top', async () => {
+      seed();
+      await useAIChatStore.getState().moveConversation('s1', ' Characters / Elizabeth ');
+      expect(folderOf('s1')).toBe('Characters/Elizabeth');
+
+      await useAIChatStore.getState().moveConversation('s1', '');
+      expect(folderOf('s1')).toBeUndefined();
+      expect(
+        useAIChatStore.getState().conversations.find((c) => c.id === 's1')!.folder,
+      ).toBeUndefined();
+    });
+
+    test('renames a folder and its subfolders in this book only', async () => {
+      seed();
+      await useAIChatStore.getState().renameFolder('A', 'Z');
+
+      expect(folderOf('s2')).toBe('Z/B');
+      expect(folderOf('s3')).toBe('Z/B/C');
+      expect(folderOf('x')).toBe('A/B');
+    });
+
+    test('deleting a folder moves its sessions up a level', async () => {
+      seed();
+      await useAIChatStore.getState().deleteFolder('A/B');
+
+      expect(folderOf('s2')).toBe('A');
+      expect(folderOf('s3')).toBe('A/C');
+      expect(h.conversations).toHaveLength(4);
+    });
+  });
 });

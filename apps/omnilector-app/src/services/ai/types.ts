@@ -112,6 +112,8 @@ export interface AIConversation {
   /** Summary the model gets in place of the first `summaryMessageCount` messages. */
   summary?: string;
   summaryMessageCount?: number;
+  /** Folder path within the book's sessions ("Characters/Elizabeth"); none = top level. */
+  folder?: string;
 }
 
 // tokens one reply took, as reported by the provider

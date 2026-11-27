@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { AIConversation, AIMessage } from '@/services/ai/types';
 import { aiStore } from '@/services/ai/storage/aiStore';
+import { normalizeFolder, parentFolder, renameFolderPath } from '@/services/ai/sessionFolders';
 
 interface AIChatState {
   activeConversationId: string | null;
@@ -23,12 +24,28 @@ interface AIChatState {
   deleteConversation: (id: string) => Promise<void>;
   renameConversation: (id: string, title: string) => Promise<void>;
   setConversationSummary: (id: string, summary: string, messageCount: number) => Promise<void>;
+  /** Puts a session in a folder path ("A/B"); "" moves it to the top level. */
+  moveConversation: (id: string, folder: string) => Promise<void>;
+  /** Renames a folder of this book's sessions, subfolders included. */
+  renameFolder: (from: string, to: string) => Promise<void>;
+  /** Removes a folder level; its sessions and subfolders move up into its parent. */
+  deleteFolder: (path: string) => Promise<void>;
   clearActiveConversation: () => void;
 }
 
 function generateId(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
 }
+
+// Saves updated sessions and puts them in the store's list.
+const saveConversations = async (
+  set: (fn: (s: AIChatState) => Partial<AIChatState>) => void,
+  updated: AIConversation[],
+) => {
+  for (const conv of updated) await aiStore.saveConversation(conv);
+  const byId = new Map(updated.map((c) => [c.id, c]));
+  set((s) => ({ conversations: s.conversations.map((c) => byId.get(c.id) ?? c) }));
+};
 
 export const useAIChatStore = create<AIChatState>((set, get) => ({
   activeConversationId: null,
@@ -167,6 +184,31 @@ export const useAIChatStore = create<AIChatState>((set, get) => ({
     const updated = { ...conv, summary, summaryMessageCount: messageCount };
     await aiStore.saveConversation(updated);
     set((s) => ({ conversations: s.conversations.map((c) => (c.id === id ? updated : c)) }));
+  },
+
+  moveConversation: async (id, folder) => {
+    const conv = get().conversations.find((c) => c.id === id);
+    if (!conv) return;
+    const { folder: _old, ...rest } = conv;
+    const path = normalizeFolder(folder);
+    await saveConversations(set, [path ? { ...rest, folder: path } : rest]);
+  },
+
+  renameFolder: async (from, to) => {
+    const source = normalizeFolder(from);
+    const changed = get()
+      .conversations.filter((c) => c.folder && renameFolderPath(c.folder, source, to) !== c.folder)
+      .map((c) => {
+        const { folder, ...rest } = c;
+        const path = renameFolderPath(folder!, source, to);
+        return path ? { ...rest, folder: path } : rest;
+      });
+    await saveConversations(set, changed);
+  },
+
+  deleteFolder: async (path) => {
+    const folder = normalizeFolder(path);
+    await get().renameFolder(folder, parentFolder(folder));
   },
 
   clearActiveConversation: () => {
