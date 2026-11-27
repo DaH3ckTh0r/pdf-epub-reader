@@ -114,4 +114,73 @@ describe('Chat history folders', () => {
     expect(screen.queryByText('Rabbit hole')).toBeNull();
     expect(folder('Chapter 1').getAttribute('aria-expanded')).toBe('false');
   });
+
+  // The browser's own suggestion popup (datalist) didn't take clicks here;
+  // the folder suggestions are the app's own list.
+  it('moves a session by clicking a suggested folder', async () => {
+    render(<ChatHistoryView bookKey='book1-x' />);
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Move to folder' })[2]!);
+    const options = () =>
+      within(screen.getByRole('listbox', { name: 'Folders' }))
+        .getAllByRole('option')
+        .map((o) => o.textContent);
+    expect(options()).toEqual(['Chapter 1', 'Chapter 7', 'Chapter 7 / Hatter']);
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'Folder' }), {
+      target: { value: 'hat' },
+    });
+    expect(options()).toEqual(['Chapter 7 / Hatter']);
+
+    fireEvent.click(screen.getByRole('option', { name: 'Chapter 7 / Hatter' }));
+
+    await waitFor(() => expect(moveConversation).toHaveBeenCalledWith('s3', 'Chapter 7/Hatter'));
+  });
+
+  const sessionRow = (title: string) => screen.getByText(title).closest('li')!;
+  // A drag with the mouse: press on a session, move onto a target, release.
+  // (Native HTML5 drag and drop is cancelled at once in the Linux CEF app,
+  // so the drag is made of pointer events.)
+  const dragTo = (from: HTMLElement, to: HTMLElement) => {
+    const at = { pointerId: 1, button: 0, pointerType: 'mouse' };
+    fireEvent.pointerDown(from, { ...at, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(from, { ...at, clientX: 30, clientY: 40 });
+    fireEvent.pointerMove(to, { ...at, clientX: 40, clientY: 90 });
+    fireEvent.pointerUp(to, { ...at, clientX: 40, clientY: 90 });
+  };
+
+  it('drags a session onto a folder', async () => {
+    render(<ChatHistoryView bookKey='book1-x' />);
+
+    dragTo(
+      sessionRow('Croquet'),
+      within(folder('Chapter 1')).getByRole('button', { name: 'Chapter 1' }),
+    );
+
+    await waitFor(() => expect(moveConversation).toHaveBeenCalledWith('s3', 'Chapter 1'));
+  });
+
+  it('drags a session out of its folders to the top level', async () => {
+    render(<ChatHistoryView bookKey='book1-x' />);
+    const at = { pointerId: 1, button: 0, pointerType: 'mouse' };
+
+    fireEvent.pointerDown(sessionRow('Tea party'), { ...at, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(sessionRow('Tea party'), { ...at, clientX: 30, clientY: 40 });
+    const top = screen.getByText('Top level');
+    fireEvent.pointerMove(top, { ...at, clientX: 40, clientY: 5 });
+    fireEvent.pointerUp(top, { ...at, clientX: 40, clientY: 5 });
+
+    await waitFor(() => expect(moveConversation).toHaveBeenCalledWith('s2', ''));
+  });
+
+  it('a click without moving still opens the session, not a drag', () => {
+    render(<ChatHistoryView bookKey='book1-x' />);
+    const at = { pointerId: 1, button: 0, pointerType: 'mouse', clientX: 10, clientY: 10 };
+
+    fireEvent.pointerDown(sessionRow('Croquet'), at);
+    fireEvent.pointerUp(sessionRow('Croquet'), at);
+
+    expect(moveConversation).not.toHaveBeenCalled();
+    expect(screen.queryByText('Top level')).toBeNull();
+  });
 });

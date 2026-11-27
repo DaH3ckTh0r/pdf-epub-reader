@@ -2,7 +2,7 @@
 
 import clsx from 'clsx';
 import dayjs from 'dayjs';
-import React, { useEffect, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState, useCallback } from 'react';
 import {
   LuMessageSquare,
   LuTrash2,
@@ -57,6 +57,12 @@ const ChatHistoryView: React.FC<ChatHistoryViewProps> = ({ bookKey }) => {
   const [editing, setEditing] = useState<Editing>(null);
   const [draft, setDraft] = useState('');
   const [collapsed, setCollapsed] = useState<Set<string>>(new Set());
+  // The session being dragged, and the folder it is over ('' = top level).
+  const [draggingId, setDraggingId] = useState<string | null>(null);
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
+  const pressRef = useRef<{ id: string; x: number; y: number; dragging: boolean } | null>(null);
+  // The click that ends a drag must not open the session.
+  const suppressClickRef = useRef(false);
 
   const bookData = useBookData(bookKey);
   const bookHash = bookKey.split('-')[0] || '';
@@ -141,7 +147,7 @@ const ChatHistoryView: React.FC<ChatHistoryViewProps> = ({ bookKey }) => {
       <input
         type='text'
         aria-label={label}
-        {...(role === 'combobox' ? { list: `folders-${bookHash}`, role: 'combobox' } : {})}
+        {...(role === 'combobox' ? { role: 'combobox', 'aria-autocomplete': 'list' as const } : {})}
         placeholder={role === 'combobox' ? _('Folder/Subfolder (empty: top level)') : undefined}
         value={draft}
         onChange={(e) => setDraft(e.target.value)}
@@ -167,19 +173,114 @@ const ChatHistoryView: React.FC<ChatHistoryViewProps> = ({ bookKey }) => {
     </div>
   );
 
+  // The folders matching what is typed, under the Move to folder field; a
+  // click moves the session there. (The browser's own datalist popup didn't
+  // take clicks in the app.)
+  const folderSuggestions = (id: string) => {
+    const typed = draft.trim().toLowerCase();
+    const matches = folders.filter((f) => f.toLowerCase().includes(typed));
+    if (matches.length === 0) return null;
+    return (
+      <ul
+        role='listbox'
+        aria-label={_('Folders')}
+        className='bg-base-100 eink-bordered mt-1 max-h-40 overflow-y-auto rounded-md py-1 shadow-sm'
+      >
+        {matches.map((f) => (
+          <li
+            key={f}
+            role='option'
+            aria-selected={false}
+            tabIndex={0}
+            className='hover:bg-base-300/60 flex cursor-pointer items-center gap-1.5 px-2 py-1 text-xs'
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={(e) => {
+              e.stopPropagation();
+              void moveTo(id, f);
+            }}
+            onKeyDown={(e) => {
+              e.stopPropagation();
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                void moveTo(id, f);
+              }
+            }}
+          >
+            <LuFolder size={12} className='shrink-0' />
+            {f.split('/').join(' / ')}
+          </li>
+        ))}
+      </ul>
+    );
+  };
+
+  const moveTo = async (id: string, folder: string) => {
+    await moveConversation(id, folder);
+    stopEditing();
+  };
+
+  // Drag a session onto a folder (or the top level) to move it there. Made of
+  // pointer events: native HTML5 drag and drop is cancelled as soon as it
+  // starts in the Linux (CEF) app. A drop target is any element marked with
+  // data-drop-folder; touch keeps scrolling the list (use Move to folder).
+  const dropProps = (folder: string) => ({ 'data-drop-folder': folder });
+
+  const startDrag = (e: React.PointerEvent, id: string) => {
+    if (e.button !== 0 || e.pointerType === 'touch') return;
+    if ((e.target as HTMLElement).closest('button, input, [role=option]')) return;
+    pressRef.current = { id, x: e.clientX, y: e.clientY, dragging: false };
+    const targetOf = (ev: PointerEvent) => {
+      const el = (ev.target as HTMLElement | null)?.closest?.('[data-drop-folder]');
+      return el ? el.getAttribute('data-drop-folder') : null;
+    };
+    const onMove = (ev: PointerEvent) => {
+      const press = pressRef.current;
+      if (!press) return;
+      if (!press.dragging) {
+        if (Math.hypot(ev.clientX - press.x, ev.clientY - press.y) < 6) return;
+        press.dragging = true;
+        setDraggingId(press.id);
+      }
+      setDropTarget(targetOf(ev));
+    };
+    const onUp = (ev: PointerEvent) => {
+      document.removeEventListener('pointermove', onMove);
+      document.removeEventListener('pointerup', onUp);
+      const press = pressRef.current;
+      pressRef.current = null;
+      if (press?.dragging) {
+        suppressClickRef.current = true;
+        setTimeout(() => (suppressClickRef.current = false), 0);
+        const target = targetOf(ev);
+        if (target !== null) void moveConversation(press.id, target);
+      }
+      setDraggingId(null);
+      setDropTarget(null);
+    };
+    document.addEventListener('pointermove', onMove);
+    document.addEventListener('pointerup', onUp);
+  };
+
   const renderSession = (conversation: AIConversation, depth: number) => {
     const isEditing = editing && 'id' in editing && editing.id === conversation.id;
     return (
       <li
         key={conversation.id}
-        className='group hover:bg-base-300/50 flex cursor-pointer items-start gap-2 py-2.5 pe-3 transition-colors duration-150'
+        className={clsx(
+          'group hover:bg-base-300/50 flex cursor-pointer select-none items-start gap-2 py-2.5 pe-3 transition-colors duration-150',
+          draggingId === conversation.id && 'opacity-50',
+        )}
         style={{ paddingInlineStart: `${0.75 + depth}rem` }}
+        title={isEditing ? undefined : _('Drag onto a folder to move it')}
+        onPointerDown={(e) => !isEditing && startDrag(e, conversation.id)}
       >
         <div
           className='flex min-w-0 flex-1 items-start gap-2'
           tabIndex={0}
           role='button'
-          onClick={() => !isEditing && handleSelectConversation(conversation)}
+          onClick={() =>
+            !isEditing && !suppressClickRef.current && handleSelectConversation(conversation)
+          }
           onKeyDown={(e) => {
             if (!isEditing && (e.key === 'Enter' || e.key === ' ')) {
               e.preventDefault();
@@ -196,7 +297,10 @@ const ChatHistoryView: React.FC<ChatHistoryViewProps> = ({ bookKey }) => {
                   {conversation.title}
                 </p>
                 {editing?.kind === 'move' && editing.id === conversation.id ? (
-                  editor(_('Folder'), 'combobox')
+                  <>
+                    {editor(_('Folder'), 'combobox')}
+                    {folderSuggestions(conversation.id)}
+                  </>
                 ) : (
                   <p className='text-base-content/50 text-xs'>
                     {dayjs(conversation.updatedAt).format('MMM D, YYYY h:mm A')}
@@ -245,8 +349,12 @@ const ChatHistoryView: React.FC<ChatHistoryViewProps> = ({ bookKey }) => {
     return (
       <li key={node.path} role='treeitem' aria-label={node.name} aria-expanded={open}>
         <div
-          className='group hover:bg-base-300/50 flex items-center gap-1 py-1.5 pe-3'
+          className={clsx(
+            'group hover:bg-base-300/50 flex items-center gap-1 py-1.5 pe-3',
+            dropTarget === node.path && 'bg-primary/15 outline-primary outline outline-1',
+          )}
           style={{ paddingInlineStart: `${0.5 + depth}rem` }}
+          {...dropProps(node.path)}
         >
           {editing?.kind === 'folder' && editing.path === node.path ? (
             <div className='flex-1'>{editor(_('Folder name'), 'textbox')}</div>
@@ -309,11 +417,6 @@ const ChatHistoryView: React.FC<ChatHistoryViewProps> = ({ bookKey }) => {
 
   return (
     <div className='relative flex h-full flex-col'>
-      <datalist id={`folders-${bookHash}`}>
-        {folders.map((f) => (
-          <option key={f} value={f} />
-        ))}
-      </datalist>
       {/* Conversation list */}
       <div className='flex-1 overflow-y-auto'>
         {bookSessions.length === 0 ? (
@@ -330,6 +433,18 @@ const ChatHistoryView: React.FC<ChatHistoryViewProps> = ({ bookKey }) => {
           </div>
         ) : (
           <ul role='tree' aria-label={_('Sessions')} className='divide-base-300/30 divide-y pb-16'>
+            {draggingId && (
+              <li
+                role='none'
+                className={clsx(
+                  'text-base-content/70 m-2 rounded-md border border-dashed px-3 py-2 text-center text-xs',
+                  dropTarget === '' ? 'border-primary bg-primary/15' : 'border-base-content/30',
+                )}
+                {...dropProps('')}
+              >
+                {_('Top level')}
+              </li>
+            )}
             {tree.folders.map((f) => renderFolder(f, 0))}
             {tree.sessions.map((s) => renderSession(s, 0))}
           </ul>
