@@ -1,12 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
-import { MockLanguageModelV3 } from 'ai/test';
-import {
-  bookCitation,
-  bookReference,
-  generateSessionDocument,
-} from '@/services/ai/sessionDocument';
-import type { AIMessage } from '@/services/ai/types';
+import { bookReference, buildStudyDocument } from '@/services/ai/sessionDocument';
+import type { AIConversation, AIMessage } from '@/services/ai/types';
 import type { Book } from '@/types/book';
 
 const book = {
@@ -17,37 +12,20 @@ const book = {
   metadata: { publisher: 'Packt', published: '2026-03-01', isbn: '9781836640000' },
 } as unknown as Book;
 
+const conv = (id: string, title: string, folder?: string): AIConversation => ({
+  id,
+  bookHash: 'h1',
+  title,
+  createdAt: 0,
+  updatedAt: 0,
+  ...(folder ? { folder } : {}),
+});
 const msg = (role: 'user' | 'assistant', content: string): AIMessage => ({
   id: content,
-  conversationId: 'c1',
+  conversationId: 'c',
   role,
   content,
   createdAt: 0,
-});
-
-const model = (reply: string) =>
-  new MockLanguageModelV3({
-    doGenerate: async () => ({
-      content: [{ type: 'text', text: reply }],
-      finishReason: { unified: 'stop', raw: 'stop' },
-      usage: {
-        inputTokens: { total: 10, noCache: 10, cacheRead: 0, cacheWrite: 0 },
-        outputTokens: { total: 5, text: 5, reasoning: 0 },
-      },
-      warnings: [],
-    }),
-  });
-
-describe('bookCitation', () => {
-  it("cites the author's surname and the year", () => {
-    expect(bookCitation(book)).toBe('(Merced, 2026)');
-  });
-
-  it('falls back to the title and n.d.', () => {
-    expect(bookCitation({ ...book, author: '', metadata: undefined } as Book)).toBe(
-      '(Building the Agentic Software Factory, n.d.)',
-    );
-  });
 });
 
 describe('bookReference', () => {
@@ -64,52 +42,50 @@ describe('bookReference', () => {
   });
 });
 
-// The document is the reader's own: built from their conversation and notes,
-// not from the book. Any quote from the book is marked and cited, and the book
-// is listed under References.
-describe('generateSessionDocument', () => {
-  const messages = [
-    msg('user', 'Why does vibe coding fail on real codebases?'),
-    msg('assistant', 'It ignores security constraints and team conventions.'),
+// The study document is the Study Panel's own content: the chosen sessions as
+// they were written, and the reader's notes, with the book under References.
+describe('buildStudyDocument', () => {
+  const sessions = [
+    {
+      conversation: conv('s1', 'Vibe coding', 'Part 1/Chapter 1'),
+      messages: [
+        msg('user', 'Why does vibe coding fail?'),
+        msg('assistant', 'It ignores **constraints**.\n\n```mermaid\nflowchart TD\n  A --> B\n```'),
+      ],
+    },
+    {
+      conversation: conv('s2', 'Agents'),
+      messages: [msg('user', 'What is an agent?'), msg('assistant', 'A loop.')],
+    },
   ];
 
-  it('writes from the conversation and notes under the quoting rules', async () => {
-    const m = model('# Vibe coding\n\nNotes on what I learned.\n\n## References\n\n- ref');
+  it('puts each chosen session, its folder and its exchanges in order', () => {
+    const doc = buildStudyDocument({ book, sessions });
 
-    await generateSessionDocument(m, { book, messages, notes: 'My note: rigor matters.' });
-
-    const prompt = JSON.stringify(m.doGenerateCalls[0]!.prompt);
-    expect(prompt).toContain('Why does vibe coding fail on real codebases?');
-    expect(prompt).toContain('It ignores security constraints and team conventions.');
-    expect(prompt).toContain('My note: rigor matters.');
-    expect(prompt).toContain('quotation marks');
-    expect(prompt).toContain(bookReference(book));
-    expect(prompt).toContain('(Merced, 2026)');
+    expect(doc.startsWith('# Building the Agentic Software Factory')).toBe(true);
+    const order = [
+      '## Vibe coding',
+      'Part 1 / Chapter 1',
+      '**Q:** Why does vibe coding fail?',
+      'It ignores **constraints**.',
+      '```mermaid',
+      '## Agents',
+      '**Q:** What is an agent?',
+      'A loop.',
+    ];
+    let at = -1;
+    for (const piece of order) {
+      const next = doc.indexOf(piece, at + 1);
+      expect(next, piece).toBeGreaterThan(at);
+      at = next;
+    }
   });
 
-  it("always ends with the book's reference", async () => {
-    const doc = await generateSessionDocument(model('# Vibe coding\n\nWhat I learned.'), {
-      book,
-      messages,
-    });
+  it('adds the notes when given, and always ends with the reference', () => {
+    const doc = buildStudyDocument({ book, sessions: sessions.slice(1), notes: 'Rigor matters.' });
 
+    expect(doc).toContain('## Notes\n\nRigor matters.');
     expect(doc.trimEnd().endsWith(`## References\n\n- ${bookReference(book)}`)).toBe(true);
-  });
-
-  it('does not add a second References section', async () => {
-    const reply = `# Vibe coding\n\n"Quote" (Merced, 2026).\n\n## References\n\n- ${bookReference(book)}`;
-
-    const doc = await generateSessionDocument(model(reply), { book, messages });
-
-    expect(doc.match(/## References/g)).toHaveLength(1);
-  });
-
-  it("replaces a made-up reference with the book's real one", async () => {
-    const reply = '# Notes\n\nText.\n\n## References\n\n- Someone (1999). *Another Book*.';
-
-    const doc = await generateSessionDocument(model(reply), { book, messages });
-
-    expect(doc).not.toContain('Another Book');
-    expect(doc).toContain(`- ${bookReference(book)}`);
+    expect(doc).not.toContain('Vibe coding');
   });
 });

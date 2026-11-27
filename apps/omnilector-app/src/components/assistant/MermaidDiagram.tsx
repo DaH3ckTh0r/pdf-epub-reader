@@ -1,14 +1,9 @@
 'use client';
 
-import { useEffect, useId, useState, type FC } from 'react';
+import { useEffect, useState, type FC } from 'react';
 import type { SyntaxHighlighterProps } from '@assistant-ui/react-markdown';
 import { useThemeStore } from '@/store/themeStore';
-
-type Mermaid = typeof import('mermaid')['default'];
-
-// Loaded on first use: mermaid is large and most replies have no diagram.
-let mermaidPromise: Promise<Mermaid> | null = null;
-const loadMermaid = () => (mermaidPromise ??= import('mermaid').then((m) => m.default));
+import { renderMermaid } from '@/utils/mermaidRender';
 
 /**
  * A ```mermaid block from the assistant, drawn as a diagram. Until the code
@@ -17,32 +12,20 @@ const loadMermaid = () => (mermaidPromise ??= import('mermaid').then((m) => m.de
  */
 export const MermaidDiagram: FC<{ code: string }> = ({ code }) => {
   const isDarkMode = useThemeStore((s) => s.isDarkMode);
-  const id = `mermaid-${useId().replace(/[^a-zA-Z0-9]/g, '')}`;
   const [svg, setSvg] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     // Wait for the stream to settle before parsing.
     const timer = setTimeout(async () => {
-      try {
-        const mermaid = await loadMermaid();
-        mermaid.initialize({
-          startOnLoad: false,
-          securityLevel: 'strict',
-          suppressErrorRendering: true,
-          theme: isDarkMode ? 'dark' : 'default',
-        });
-        const result = await mermaid.render(id, code);
-        if (!cancelled) setSvg(result.svg);
-      } catch {
-        if (!cancelled) setSvg(null);
-      }
+      const result = await renderMermaid(code, isDarkMode);
+      if (!cancelled) setSvg(result);
     }, 300);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
-  }, [code, id, isDarkMode]);
+  }, [code, isDarkMode]);
 
   if (!svg) {
     return (

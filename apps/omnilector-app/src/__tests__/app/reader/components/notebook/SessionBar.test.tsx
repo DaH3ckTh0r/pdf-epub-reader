@@ -9,8 +9,6 @@ const h = vi.hoisted(() => ({
   model: { __mock: 'model' },
   ask: vi.fn(async () => true),
   saveFile: vi.fn(async () => true),
-  generate: vi.fn(async () => '# Rabbit hole\n\n## References\n\n- ref\n'),
-  print: vi.fn(),
   book: { hash: 'book1', title: 'Alice in Wonderland', author: 'Lewis Carroll' },
 }));
 
@@ -32,8 +30,10 @@ vi.mock('@/services/ai/sessions', async (importOriginal) => ({
 vi.mock('@/context/EnvContext', () => ({
   useEnv: () => ({ appService: { ask: h.ask, saveFile: h.saveFile } }),
 }));
-vi.mock('@/services/ai/sessionDocument', () => ({ generateSessionDocument: h.generate }));
-vi.mock('@/utils/printDocument', () => ({ printMarkdown: h.print }));
+vi.mock('@/app/reader/components/notebook/ExportStudyDialog', () => ({
+  default: ({ isOpen }: { isOpen: boolean }) =>
+    isOpen ? <div role='dialog' aria-label='Export study document' /> : null,
+}));
 
 import { useAIChatStore } from '@/store/aiChatStore';
 import { useBookDataStore } from '@/store/bookDataStore';
@@ -188,44 +188,55 @@ describe('SessionBar', () => {
     expect(deleteConversation).not.toHaveBeenCalled();
   });
 
-  it('exports the session as a Markdown document built from it and the notes', async () => {
+  // Exporting no longer asks the model: it opens the dialog that builds the
+  // document from the chosen sessions.
+  it('opens the export dialog', () => {
     render(<SessionBar bookHash='book1' />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Export session' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Markdown' }));
 
-    await waitFor(() => expect(h.saveFile).toHaveBeenCalled());
-    expect(h.generate).toHaveBeenCalledWith(h.model, {
-      book: h.book,
-      messages: useAIChatStore.getState().messages,
-      notes: 'My note about the rabbit.',
+    expect(screen.getByRole('dialog', { name: 'Export study document' })).toBeTruthy();
+    expect(h.model).toEqual({ __mock: 'model' });
+  });
+
+  it('groups the sessions by folder in the list', () => {
+    useAIChatStore.setState({
+      conversations: [
+        conv('c1', 'Rabbit hole', { folder: 'Chapter 1' }),
+        conv('c2', 'Tea party', { folder: 'Chapter 7/Hatter' }),
+        conv('c3', 'Croquet'),
+      ],
     });
-    expect(h.saveFile).toHaveBeenCalledWith(
-      'Alice in Wonderland - Rabbit hole.md',
-      '# Rabbit hole\n\n## References\n\n- ref\n',
-      { mimeType: 'text/markdown' },
-    );
-  });
-
-  it('exports the session as a PDF through the print dialog', async () => {
     render(<SessionBar bookHash='book1' />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Export session' }));
-    fireEvent.click(screen.getByRole('button', { name: 'PDF' }));
-
-    await waitFor(() =>
-      expect(h.print).toHaveBeenCalledWith(
-        '# Rabbit hole\n\n## References\n\n- ref\n',
-        'Alice in Wonderland - Rabbit hole',
-      ),
+    const groups = [...sessionSelect().querySelectorAll('optgroup')].map((g) => [
+      g.label,
+      [...g.querySelectorAll('option')].map((o) => o.textContent),
+    ]);
+    expect(groups).toEqual([
+      ['Chapter 1', ['Rabbit hole']],
+      ['Chapter 7 / Hatter', ['Tea party']],
+    ]);
+    expect(sessionSelect().querySelector(':scope > option[value="c3"]')?.textContent).toBe(
+      'Croquet',
     );
   });
 
-  it('has nothing to delete or export in a new chat', () => {
+  it('has nothing to delete in a new chat, but can export saved sessions', () => {
     useAIChatStore.setState({ activeConversationId: null, messages: [] });
     render(<SessionBar bookHash='book1' />);
 
     expect(screen.getByRole('button', { name: 'Delete session' })).toHaveProperty('disabled', true);
+    expect(screen.getByRole('button', { name: 'Export session' })).toHaveProperty(
+      'disabled',
+      false,
+    );
+  });
+
+  it('has nothing to export without sessions', () => {
+    useAIChatStore.setState({ conversations: [], activeConversationId: null, messages: [] });
+    render(<SessionBar bookHash='book1' />);
+
     expect(screen.getByRole('button', { name: 'Export session' })).toHaveProperty('disabled', true);
   });
 });
