@@ -52,6 +52,10 @@ const Notebook: React.FC = () => {
     toggleNotebookPin,
     setNotebookActiveTab,
   } = useNotebookStore();
+  // Set the first time the AI tab is shown; from then on the chat stays
+  // mounted so a reply in progress survives tab switches and closing.
+  const [aiTabOpened, setAiTabOpened] = useState(false);
+  if (!aiTabOpened && isNotebookVisible && notebookActiveTab === 'ai') setAiTabOpened(true);
   const getConfig = useBookDataStore((s) => s.getConfig);
   const setConfig = useBookDataStore((s) => s.setConfig);
   const updateBooknotes = useBookDataStore((s) => s.updateBooknotes);
@@ -196,12 +200,17 @@ const Notebook: React.FC = () => {
     .filter((note) => note.type === 'excerpt' && note.text && !note.deletedAt)
     .sort((a, b) => a.createdAt - b.createdAt);
   const viewSettings = getViewSettings(sideBarBookKey);
+  // Once the AI tab has been open, the panel and the chat stay mounted.
+  const keepMounted = isNotebookVisible || aiTabOpened;
   if (!bookData?.bookDoc) return null;
   const languageDir = getBookDirFromLanguage(bookData.bookDoc.metadata.language);
 
-  return isNotebookVisible ? (
+  // The panel stays mounted (hidden) when closed, and the AI chat stays
+  // mounted while another tab is shown: unmounting it cancelled a reply that
+  // was still coming and lost it. The other tabs mount only while shown.
+  return keepMounted ? (
     <>
-      {!isNotebookPinned && (
+      {isNotebookVisible && !isNotebookPinned && (
         <Overlay
           className={clsx('z-[45]', viewSettings?.isEink ? '' : 'bg-black/50 sm:bg-black/20')}
           onDismiss={hideNotebook}
@@ -220,6 +229,7 @@ const Notebook: React.FC = () => {
         )}
         role='group'
         aria-label={_('Study Panel')}
+        hidden={!isNotebookVisible}
         dir={viewSettings?.rtl && languageDir === 'rtl' ? 'rtl' : 'ltr'}
         style={{
           width: isMobile ? '100%' : notebookWidth,
@@ -281,20 +291,22 @@ const Notebook: React.FC = () => {
             handleTogglePin={handleTogglePin}
           />
         </div>
-        {notebookActiveTab === 'ai' ? (
-          <div className='flex min-h-0 flex-1 flex-col'>
+        {aiTabOpened && (
+          <div className='flex min-h-0 flex-1 flex-col' hidden={notebookActiveTab !== 'ai'}>
             <AIAssistant bookKey={sideBarBookKey} />
           </div>
-        ) : notebookActiveTab === 'dictionary' ? (
-          <DictionaryView bookKey={sideBarBookKey} />
-        ) : (
-          <NotebookEditor
-            bookKey={sideBarBookKey}
-            handleOpenAnnotations={handleOpenAnnotations}
-            excerpts={excerptNotes}
-            onDeleteExcerpt={handleDeleteExcerpt}
-          />
         )}
+        {isNotebookVisible &&
+          (notebookActiveTab === 'ai' ? null : notebookActiveTab === 'dictionary' ? (
+            <DictionaryView bookKey={sideBarBookKey} />
+          ) : (
+            <NotebookEditor
+              bookKey={sideBarBookKey}
+              handleOpenAnnotations={handleOpenAnnotations}
+              excerpts={excerptNotes}
+              onDeleteExcerpt={handleDeleteExcerpt}
+            />
+          ))}
         <div
           className='shrink-0'
           style={{ paddingBottom: `${(safeAreaInsets?.bottom || 0) / 2}px` }}
