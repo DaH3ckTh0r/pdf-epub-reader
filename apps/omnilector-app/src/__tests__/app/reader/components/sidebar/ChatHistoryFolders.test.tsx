@@ -183,4 +183,25 @@ describe('Chat history folders', () => {
     expect(moveConversation).not.toHaveBeenCalled();
     expect(screen.queryByText('Top level')).toBeNull();
   });
+
+  // While dragging, a ghost of the session follows the pointer to the folder.
+  it('shows a ghost of the session that follows the pointer while dragging', () => {
+    render(<ChatHistoryView bookKey='book1-x' />);
+    const at = { pointerId: 1, button: 0, pointerType: 'mouse' };
+    const row = sessionRow('Croquet');
+
+    fireEvent.pointerDown(row, { ...at, clientX: 10, clientY: 10 });
+    expect(screen.queryByTestId('drag-ghost')).toBeNull();
+    fireEvent.pointerMove(row, { ...at, clientX: 30, clientY: 40 });
+
+    const ghost = screen.getByTestId('drag-ghost');
+    expect(ghost.textContent).toContain('Croquet');
+    expect(ghost.style.pointerEvents).toBe('none');
+    const target = within(folder('Chapter 1')).getByRole('button', { name: 'Chapter 1' });
+    fireEvent.pointerMove(target, { ...at, clientX: 55, clientY: 120 });
+    expect([ghost.style.left, ghost.style.top]).toEqual(['55px', '120px']);
+
+    fireEvent.pointerUp(target, { ...at, clientX: 55, clientY: 120 });
+    expect(screen.queryByTestId('drag-ghost')).toBeNull();
+  });
 });

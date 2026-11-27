@@ -3,6 +3,7 @@
 import clsx from 'clsx';
 import dayjs from 'dayjs';
 import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import {
   LuMessageSquare,
   LuTrash2,
@@ -60,6 +61,8 @@ const ChatHistoryView: React.FC<ChatHistoryViewProps> = ({ bookKey }) => {
   // The session being dragged, and the folder it is over ('' = top level).
   const [draggingId, setDraggingId] = useState<string | null>(null);
   const [dropTarget, setDropTarget] = useState<string | null>(null);
+  // Where the dragged session's ghost is drawn (the pointer).
+  const [ghostAt, setGhostAt] = useState<{ x: number; y: number } | null>(null);
   const pressRef = useRef<{ id: string; x: number; y: number; dragging: boolean } | null>(null);
   // The click that ends a drag must not open the session.
   const suppressClickRef = useRef(false);
@@ -242,6 +245,7 @@ const ChatHistoryView: React.FC<ChatHistoryViewProps> = ({ bookKey }) => {
         setDraggingId(press.id);
       }
       setDropTarget(targetOf(ev));
+      setGhostAt({ x: ev.clientX, y: ev.clientY });
     };
     const onUp = (ev: PointerEvent) => {
       document.removeEventListener('pointermove', onMove);
@@ -256,6 +260,7 @@ const ChatHistoryView: React.FC<ChatHistoryViewProps> = ({ bookKey }) => {
       }
       setDraggingId(null);
       setDropTarget(null);
+      setGhostAt(null);
     };
     document.addEventListener('pointermove', onMove);
     document.addEventListener('pointerup', onUp);
@@ -414,9 +419,44 @@ const ChatHistoryView: React.FC<ChatHistoryViewProps> = ({ bookKey }) => {
   }
 
   const tree = folderTree(bookSessions);
+  const dragged = draggingId ? bookSessions.find((c) => c.id === draggingId) : undefined;
+  // A ghost of the dragged session follows the pointer, with where it would
+  // go. On document.body so the list's scrolling can't clip it; it ignores
+  // the pointer so the folder under it is still found.
+  const ghost =
+    dragged && ghostAt
+      ? createPortal(
+          <div
+            data-testid='drag-ghost'
+            aria-hidden='true'
+            className='bg-base-100 text-base-content eink-bordered border-base-content/10 fixed z-[100] max-w-60 rounded-md border px-2.5 py-1.5 text-sm opacity-90 shadow-lg'
+            style={{
+              left: `${ghostAt.x}px`,
+              top: `${ghostAt.y}px`,
+              transform: 'translate(12px, 8px)',
+              pointerEvents: 'none',
+            }}
+          >
+            <div className='flex items-center gap-1.5'>
+              <LuMessageSquare size={13} className='shrink-0' />
+              <span className='truncate font-medium'>{dragged.title}</span>
+            </div>
+            {dropTarget !== null && (
+              <div className='text-base-content/60 mt-0.5 flex items-center gap-1 text-xs'>
+                <LuFolderInput size={11} className='shrink-0' />
+                <span className='truncate'>
+                  {dropTarget ? dropTarget.split('/').join(' / ') : _('Top level')}
+                </span>
+              </div>
+            )}
+          </div>,
+          document.body,
+        )
+      : null;
 
   return (
     <div className='relative flex h-full flex-col'>
+      {ghost}
       {/* Conversation list */}
       <div className='flex-1 overflow-y-auto'>
         {bookSessions.length === 0 ? (
