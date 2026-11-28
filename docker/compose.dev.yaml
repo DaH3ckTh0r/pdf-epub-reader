@@ -18,7 +18,7 @@ services:
     volumes:
       - ../:/app
       - /app/node_modules
-      - /app/apps/readest-app/node_modules
-      - /app/apps/readest-app/public/vendor
-      - /app/apps/readest-app/.next
+      - /app/apps/omnilector-app/node_modules
+      - /app/apps/omnilector-app/public/vendor
+      - /app/apps/omnilector-app/.next
       - /app/packages/foliate-js/node_modules

@@ -27,7 +27,7 @@ jobs:
     strategy:
       fail-fast: false
     env:
-      RELEASE_R2_BUCKET: readest-releases
+      RELEASE_R2_BUCKET: omnilector-releases
       RELEASE_R2_ACCOUNT_ID: ${{ secrets.RELEASE_R2_ACCOUNT_ID }}
       RELEASE_R2_ACCESS_KEY_ID: ${{ secrets.RELEASE_R2_ACCESS_KEY_ID }}
       RELEASE_R2_SECRET_ACCESS_KEY: ${{ secrets.RELEASE_R2_SECRET_ACCESS_KEY }}
@@ -63,8 +63,8 @@ jobs:
       - name: Modify latest.json download URLs
         run: |
           GITHUB_BASE_URL="https://github.com/readest/readest/releases/download"
-          READEST_BASE_URL="https://download.readest.com/releases"
-          sed -i "s#${GITHUB_BASE_URL}#${READEST_BASE_URL}#g" ./release-assets/latest.json
+          OMNILECTOR_BASE_URL="https://download.omnilector.com/releases"
+          sed -i "s#${GITHUB_BASE_URL}#${OMNILECTOR_BASE_URL}#g" ./release-assets/latest.json
 
       - name: Upload to R2
         run: |

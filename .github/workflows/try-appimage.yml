@@ -45,7 +45,7 @@ jobs:
         run: pnpm install --frozen-lockfile --prefer-offline
 
       - name: copy pdfjs-dist and simplecc-dist to public directory
-        run: pnpm --filter @readest/readest-app setup-vendors
+        run: pnpm --filter @omnilector/omnilector-app setup-vendors
 
       - name: install Rust stable
         uses: dtolnay/rust-toolchain@29eef336d9b2848a0b548edc03f92a220660cdb8 # stable
@@ -104,7 +104,7 @@ jobs:
           lib_dir=${nss_dir%/nss}
           sudo cp -f --remove-destination "$nss_dir"/*.so "$lib_dir/"
           # +=: tauri.conf.json already ships the AppRun hook entry.
-          conf=apps/readest-app/src-tauri/tauri.conf.json
+          conf=apps/omnilector-app/src-tauri/tauri.conf.json
           jq --arg d "$lib_dir" '.bundle.linux.appimage.files += {
               "/usr/lib/libspeechd.so.2": ($d + "/libspeechd.so.2"),
               "/usr/lib/libxkbcommon-x11.so.0": ($d + "/libxkbcommon-x11.so.0")
@@ -119,9 +119,9 @@ jobs:
           echo "NEXT_PUBLIC_APP_PLATFORM=tauri" >> .env.local
           echo "SENTRY_DSN=${{ secrets.SENTRY_DSN }}" >> .env.local
           echo "SENTRY_AUTH_TOKEN=${{ secrets.SENTRY_AUTH_TOKEN }}" >> .env.local
-          echo "SENTRY_ORG=readest" >> .env.local
-          echo "SENTRY_PROJECT=readest" >> .env.local
-          cp .env.local apps/readest-app/.env.local
+          echo "SENTRY_ORG=omnilector" >> .env.local
+          echo "SENTRY_PROJECT=omnilector" >> .env.local
+          cp .env.local apps/omnilector-app/.env.local
 
       - name: build desktop bundles
         shell: bash
@@ -134,7 +134,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           NODE_OPTIONS: '--max-old-space-size=8192'
         run: |
-          cd apps/readest-app
+          cd apps/omnilector-app
           pnpm tauri build --bundles appimage
 
       # quick-sharun skips what it cannot find without failing; catch that
@@ -142,7 +142,7 @@ jobs:
       - name: verify the AppImage bundle contents (linux only)
         run: |
           set -euo pipefail
-          lib=target/release/bundle/appimage/Readest.AppDir/lib
+          lib=target/release/bundle/appimage/Omnilector.AppDir/lib
           for so in libsoftokn3.so libfreeblpriv3.so libnssckbi.so libsqlite3.so.0 \
                     libpulse.so.0 libspeechd.so.2 libxkbcommon-x11.so.0; do
             [ -e "$lib/$so" ] || { echo "::error::$so is missing from the AppImage bundle"; exit 1; }
@@ -159,6 +159,6 @@ jobs:
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: Readest-AppImage-${{ matrix.config.arch }}
+          name: Omnilector-AppImage-${{ matrix.config.arch }}
           path: target/release/bundle/appimage/*.AppImage
           if-no-files-found: error

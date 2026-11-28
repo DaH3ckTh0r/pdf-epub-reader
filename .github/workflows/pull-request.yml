@@ -46,7 +46,7 @@ jobs:
       # keeps the push token out of PR-triggered builds entirely.
       - uses: cachix/cachix-action@38b082610b782e7e93e209c35fd730d399dee866
         with:
-          name: readest
+          name: omnilector
           skipPush: true
       - name: check flake
         run: nix flake check --all-systems -L
@@ -76,7 +76,7 @@ jobs:
         with:
           filters: |
             tauri:
-              - 'apps/readest-app/src-tauri/**'
+              - 'apps/omnilector-app/src-tauri/**'
       # Unconditional: the check must also run when its own source
       # (scripts/check-eink-identity-sync.mjs) changes, which the tauri
       # paths-filter above does not match.
@@ -105,21 +105,21 @@ jobs:
           sudo apt-get install -y pkg-config libasound2-dev libclang-dev g++ libfontconfig-dev libglib2.0-dev libgtk-3-dev libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev libsoup-3.0-dev
       - name: Format check
         if: steps.changes.outputs.tauri == 'true'
-        working-directory: apps/readest-app/src-tauri
+        working-directory: apps/omnilector-app/src-tauri
         run: cargo fmt --check
       - name: Clippy Check
         if: steps.changes.outputs.tauri == 'true'
-        working-directory: apps/readest-app/src-tauri
-        run: cargo clippy -p Readest --no-deps -- -D warnings
+        working-directory: apps/omnilector-app/src-tauri
+        run: cargo clippy -p Omnilector --no-deps -- -D warnings
       - name: Unit tests
         if: steps.changes.outputs.tauri == 'true'
-        working-directory: apps/readest-app/src-tauri
+        working-directory: apps/omnilector-app/src-tauri
         run: |
-          cargo test -p Readest --lib
+          cargo test -p Omnilector --lib
           cargo test -p tauri-plugin-native-tts --lib
           python3 -I plugins/tauri-plugin-native-tts/tests/linux_lifecycle.py
 
-  # apps/readest.koplugin/native/localsend-bin is a standalone Cargo crate
+  # apps/omnilector.koplugin/native/localsend-bin is a standalone Cargo crate
   # (not part of the src-tauri workspace), built into the koplugin's release
   # libs by the release workflow. Before this job it had no PR-time CI at
   # all. Paths-filtered like rust_lint so most PRs skip the toolchain install.
@@ -144,7 +144,7 @@ jobs:
         with:
           filters: |
             native:
-              - 'apps/readest.koplugin/native/**'
+              - 'apps/omnilector.koplugin/native/**'
       - name: setup sccache
         if: steps.changes.outputs.native == 'true'
         uses: mozilla-actions/sccache-action@fc920bf0ec8de6ee65d409111f7ec508035751ba # v0.0.11
@@ -157,15 +157,15 @@ jobs:
           components: rustfmt, clippy
       - name: Format check
         if: steps.changes.outputs.native == 'true'
-        working-directory: apps/readest.koplugin/native/localsend-bin
+        working-directory: apps/omnilector.koplugin/native/localsend-bin
         run: cargo fmt --check
       - name: Clippy Check
         if: steps.changes.outputs.native == 'true'
-        working-directory: apps/readest.koplugin/native/localsend-bin
+        working-directory: apps/omnilector.koplugin/native/localsend-bin
         run: cargo clippy --all-targets -- -D warnings
       - name: Unit tests
         if: steps.changes.outputs.native == 'true'
-        working-directory: apps/readest.koplugin/native/localsend-bin
+        working-directory: apps/omnilector.koplugin/native/localsend-bin
         run: cargo test
 
   build_web_app:
@@ -188,7 +188,7 @@ jobs:
           cache: pnpm
 
       - name: install Dependencies
-        working-directory: apps/readest-app
+        working-directory: apps/omnilector-app
         run: |
           pnpm install --frozen-lockfile --prefer-offline && pnpm setup-vendors
 
@@ -200,12 +200,12 @@ jobs:
       # (lint:lua) runs in the test_extensions job, which installs LuaJIT only
       # when the koplugin sources changed.
       - name: run lint
-        working-directory: apps/readest-app
+        working-directory: apps/omnilector-app
         run: |
           pnpm lint
 
       - name: build the web app
-        working-directory: apps/readest-app
+        working-directory: apps/omnilector-app
         run: |
           pnpm build-web && pnpm check:all
 
@@ -217,7 +217,7 @@ jobs:
           key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
 
       - name: install playwright browsers
-        working-directory: apps/readest-app
+        working-directory: apps/omnilector-app
         run: |
           if [ "${{ steps.playwright-cache.outputs.cache-hit }}" = 'true' ]; then
             npx playwright install-deps chromium
@@ -227,7 +227,7 @@ jobs:
 
       - name: run web e2e tests
         id: web_e2e
-        working-directory: apps/readest-app
+        working-directory: apps/omnilector-app
         run: pnpm test:e2e:web
 
       - name: upload e2e report
@@ -235,7 +235,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report
-          path: apps/readest-app/playwright-report/
+          path: apps/omnilector-app/playwright-report/
           retention-days: 7
 
   # The jsdom unit suite is the slowest part of the PR checks, so it is split
@@ -263,12 +263,12 @@ jobs:
           cache: pnpm
 
       - name: install Dependencies
-        working-directory: apps/readest-app
+        working-directory: apps/omnilector-app
         run: |
           pnpm install --frozen-lockfile --prefer-offline && pnpm setup-vendors
 
       - name: run web unit tests (shard ${{ matrix.shard }}/2)
-        working-directory: apps/readest-app
+        working-directory: apps/omnilector-app
         run: pnpm test:pr:web:unit --shard=${{ matrix.shard }}/2
 
   test_web_browser:
@@ -291,7 +291,7 @@ jobs:
           cache: pnpm
 
       - name: install Dependencies
-        working-directory: apps/readest-app
+        working-directory: apps/omnilector-app
         run: |
           pnpm install --frozen-lockfile --prefer-offline && pnpm setup-vendors
 
@@ -303,7 +303,7 @@ jobs:
           key: playwright-chromium-webkit-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
 
       - name: install playwright browsers
-        working-directory: apps/readest-app
+        working-directory: apps/omnilector-app
         run: |
           if [ "${{ steps.playwright-cache.outputs.cache-hit }}" = 'true' ]; then
             npx playwright install-deps chromium webkit
@@ -312,13 +312,13 @@ jobs:
           fi
 
       - name: run web browser tests
-        working-directory: apps/readest-app
+        working-directory: apps/omnilector-app
         run: pnpm test:browser
 
       # The tests listed in vitest.browser.webkit.config.mts, in WebKit: the
       # engine of the macOS and iOS apps, which paginates differently
       - name: run WebKit browser tests
-        working-directory: apps/readest-app
+        working-directory: apps/omnilector-app
         run: pnpm test:browser:webkit
 
   # Browser-extension tests + build always run. The koplugin lint + Lua tests
@@ -343,7 +343,7 @@ jobs:
         with:
           filters: |
             koplugin:
-              - 'apps/readest.koplugin/**'
+              - 'apps/omnilector.koplugin/**'
 
       - name: setup pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -355,16 +355,16 @@ jobs:
           cache: pnpm
 
       - name: install Dependencies
-        working-directory: apps/readest-app
+        working-directory: apps/omnilector-app
         run: |
           pnpm install --frozen-lockfile --prefer-offline && pnpm setup-vendors
 
       - name: run extension tests
-        working-directory: apps/readest-app
+        working-directory: apps/omnilector-app
         run: pnpm test:extension
 
       - name: build browser extension
-        working-directory: apps/readest-app
+        working-directory: apps/omnilector-app
         run: pnpm build-browser-ext
 
       - name: cache apt packages
@@ -390,12 +390,12 @@ jobs:
 
       - name: lint koplugin
         if: steps.changes.outputs.koplugin == 'true'
-        working-directory: apps/readest-app
+        working-directory: apps/omnilector-app
         run: pnpm lint:lua
 
       - name: run koplugin tests
         if: steps.changes.outputs.koplugin == 'true'
-        working-directory: apps/readest-app
+        working-directory: apps/omnilector-app
         run: pnpm test:lua
 
   # The desktop app build + webdriver tests need a full Rust compile, by far
@@ -425,11 +425,11 @@ jobs:
         with:
           filters: |
             tauri:
-              - 'apps/readest-app/src-tauri/**'
-              - 'apps/readest-app/src/**/*.tauri.test.ts'
-              - 'apps/readest-app/vitest.tauri.config.mts'
-              - 'apps/readest-app/vitest.tauri.setup.ts'
-              - 'apps/readest-app/scripts/test-tauri.sh'
+              - 'apps/omnilector-app/src-tauri/**'
+              - 'apps/omnilector-app/src/**/*.tauri.test.ts'
+              - 'apps/omnilector-app/vitest.tauri.config.mts'
+              - 'apps/omnilector-app/vitest.tauri.setup.ts'
+              - 'apps/omnilector-app/scripts/test-tauri.sh'
               - 'packages/**'
               - 'pnpm-lock.yaml'
               - '.github/workflows/pull-request.yml'
@@ -451,14 +451,14 @@ jobs:
         if: steps.changes.outputs.tauri == 'true'
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: apps/readest-app/.next/dev/cache
+          path: apps/omnilector-app/.next/dev/cache
           key: turbo-dev-tauri-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: |
             turbo-dev-tauri-${{ runner.os }}-
 
       - name: install Dependencies
         if: steps.changes.outputs.tauri == 'true'
-        working-directory: apps/readest-app
+        working-directory: apps/omnilector-app
         run: |
           pnpm install --frozen-lockfile --prefer-offline && pnpm setup-vendors
 
@@ -513,5 +513,5 @@ jobs:
 
       - name: run tauri tests
         if: steps.changes.outputs.tauri == 'true'
-        working-directory: apps/readest-app
+        working-directory: apps/omnilector-app
         run: xvfb-run pnpm test:pr:tauri
