@@ -18,6 +18,11 @@ import type { AISettings, AIProviderName, IndexGranularity } from '@/services/ai
 import { exportReedyMetricsBundle } from '@/services/reedy/instrumentation';
 import { isTauriAppPlatform } from '@/services/environment';
 import {
+  loadPostgresUrl,
+  savePostgresUrl,
+  testPostgresIndex,
+} from '@/services/ai/storage/indexStore';
+import {
   BoxedList,
   SettingLabel,
   SettingsRow,
@@ -92,6 +97,36 @@ const AIPanel: React.FC = () => {
   const [indexGranularity, setIndexGranularity] = useState<IndexGranularity>(
     aiSettings.indexGranularity ?? 'chapter',
   );
+  const [indexStorage, setIndexStorage] = useState<NonNullable<AISettings['indexStorage']>>(
+    isTauriAppPlatform() ? (aiSettings.indexStorage ?? 'indexeddb') : 'indexeddb',
+  );
+  // The connection string carries the password, so it lives in the OS keychain.
+  const [postgresUrl, setPostgresUrl] = useState('');
+  const savedPostgresUrl = useRef('');
+  const [postgresStatus, setPostgresStatus] = useState<{
+    state: ConnectionStatus;
+    message: string;
+  }>({ state: 'idle', message: '' });
+
+  useEffect(() => {
+    if (indexStorage !== 'postgres') return;
+    loadPostgresUrl()
+      .then((url) => {
+        savedPostgresUrl.current = url;
+        setPostgresUrl(url);
+      })
+      .catch((e) => setPostgresStatus({ state: 'error', message: String(e) }));
+  }, [indexStorage]);
+
+  const storePostgresUrl = async () => {
+    if (postgresUrl.trim() === savedPostgresUrl.current) return;
+    try {
+      await savePostgresUrl(postgresUrl);
+      savedPostgresUrl.current = postgresUrl.trim();
+    } catch (e) {
+      setPostgresStatus({ state: 'error', message: String(e) });
+    }
+  };
 
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>('idle');
   const [errorMessage, setErrorMessage] = useState('');
@@ -921,6 +956,87 @@ const AIPanel: React.FC = () => {
             }}
           />
         </SettingsRow>
+        <SettingsRow
+          label={_('Store indexes in')}
+          description={
+            isTauriAppPlatform()
+              ? _('Each store keeps its own indexes')
+              : _('PostgreSQL needs the desktop app')
+          }
+        >
+          <SettingsSelect
+            value={indexStorage}
+            ariaLabel={_('Store indexes in')}
+            disabled={!enabled || !isTauriAppPlatform()}
+            options={[
+              { value: 'indexeddb', label: _('This device (IndexedDB)') },
+              { value: 'postgres', label: 'PostgreSQL' },
+            ]}
+            onChange={(e) => {
+              const next = e.target.value as NonNullable<AISettings['indexStorage']>;
+              setIndexStorage(next);
+              saveAiSetting('indexStorage', next);
+            }}
+          />
+        </SettingsRow>
+        {indexStorage === 'postgres' && (
+          <div className='flex flex-col gap-2 pe-4 py-3'>
+            <SettingLabel>{_('Connection string')}</SettingLabel>
+            <div className='flex gap-2'>
+              <input
+                type='password'
+                className='input input-sm eink-bordered min-w-0 flex-1 font-mono'
+                value={postgresUrl}
+                placeholder='postgres://user:password@localhost:5432/omnilector'
+                spellCheck={false}
+                autoComplete='off'
+                disabled={!enabled}
+                onChange={(e) => {
+                  setPostgresUrl(e.target.value);
+                  setPostgresStatus({ state: 'idle', message: '' });
+                }}
+                onBlur={() => void storePostgresUrl()}
+              />
+              <button
+                type='button'
+                className='btn btn-outline btn-sm'
+                disabled={!enabled || !postgresUrl || postgresStatus.state === 'testing'}
+                onClick={async () => {
+                  setPostgresStatus({ state: 'testing', message: '' });
+                  try {
+                    const message = await testPostgresIndex(postgresUrl.trim());
+                    setPostgresStatus({ state: 'success', message });
+                  } catch (e) {
+                    setPostgresStatus({ state: 'error', message: String(e) });
+                  }
+                }}
+              >
+                {postgresStatus.state === 'testing' ? (
+                  <PiSpinner className='size-4 animate-spin' />
+                ) : (
+                  _('Test')
+                )}
+              </button>
+            </div>
+            {postgresStatus.state === 'success' && (
+              <span className='text-success flex items-center gap-1 text-xs'>
+                <PiCheckCircle className='size-4 shrink-0' />
+                {postgresStatus.message}
+              </span>
+            )}
+            {postgresStatus.state === 'error' && (
+              <span className='text-error flex items-center gap-1 text-xs'>
+                <PiWarningCircle className='size-4 shrink-0' />
+                {postgresStatus.message}
+              </span>
+            )}
+            <span className='text-base-content/60 text-xs'>
+              {_(
+                'The database needs the pgvector extension. Tables are created on first use. The connection string is kept in your system keychain, not in the settings file.',
+              )}
+            </span>
+          </div>
+        )}
       </BoxedList>
 
       <BoxedList

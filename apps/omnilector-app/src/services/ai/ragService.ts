@@ -1,5 +1,6 @@
 import { embed, embedMany } from 'ai';
 import { aiStore } from './storage/aiStore';
+import { indexStoreFor, type IndexStore } from './storage/indexStore';
 import { chunkSection, extractTextFromDocument, splitText, SIZE_PER_PAGE } from './utils/chunker';
 import { withRetryAndTimeout, AI_TIMEOUTS, AI_RETRY_CONFIGS } from './utils/retry';
 import { resolveAIProvider } from './providers';
@@ -29,8 +30,11 @@ export interface BookDocType {
   ): Array<string | number | null> | Promise<Array<string | number | null>>;
 }
 
-export async function isBookIndexed(bookHash: string): Promise<boolean> {
-  const indexed = await aiStore.isIndexed(bookHash);
+export async function isBookIndexed(
+  bookHash: string,
+  store: IndexStore = aiStore,
+): Promise<boolean> {
+  const indexed = await store.isIndexed(bookHash);
   aiLogger.rag.isIndexed(bookHash, indexed);
   return indexed;
 }
@@ -136,6 +140,7 @@ async function embedChunks(provider: Provider, chunks: TextChunk[], label: strin
 }
 
 interface IndexRun {
+  store: IndexStore;
   bookDoc: BookDocType;
   bookHash: string;
   provider: Provider;
@@ -143,9 +148,9 @@ interface IndexRun {
   onProgress?: (progress: EmbeddingProgress) => void;
 }
 
-// One TOC chapter at a time: chunk its sections, embed, aiStore.
+// One TOC chapter at a time: chunk its sections, embed, store.
 async function indexByChapter(run: IndexRun): Promise<TextChunk[]> {
-  const { bookDoc, bookHash, provider, cumulativeSizes, onProgress } = run;
+  const { store, bookDoc, bookHash, provider, cumulativeSizes, onProgress } = run;
   const sections = bookDoc.sections || [];
   const chapters = await splitIntoChapters(bookDoc);
   const allChunks: TextChunk[] = [];
@@ -183,7 +188,7 @@ async function indexByChapter(run: IndexRun): Promise<TextChunk[]> {
 
     await embedChunks(provider, chunks, `chapter ${c}`);
     aiLogger.store.saveChunks(bookHash, chunks.length);
-    await aiStore.saveChunks(chunks);
+    await store.saveChunks(chunks);
     allChunks.push(...chunks);
   }
   onProgress?.({ current: chapters.length, total: chapters.length, phase: 'embedding' });
@@ -194,7 +199,7 @@ async function indexByChapter(run: IndexRun): Promise<TextChunk[]> {
 // are embedded BOOK_EMBED_BATCH at a time. Each passage is placed (section,
 // chapter, page) where it starts.
 async function indexWholeBook(run: IndexRun): Promise<TextChunk[]> {
-  const { bookDoc, bookHash, provider, cumulativeSizes, onProgress } = run;
+  const { store, bookDoc, bookHash, provider, cumulativeSizes, onProgress } = run;
   const sections = bookDoc.sections || [];
   const chapters = await splitIntoChapters(bookDoc);
   const chapterOf = new Map<number, number>();
@@ -240,7 +245,7 @@ async function indexWholeBook(run: IndexRun): Promise<TextChunk[]> {
     const batch = chunks.slice(b * BOOK_EMBED_BATCH, (b + 1) * BOOK_EMBED_BATCH);
     await embedChunks(provider, batch, `batch ${b}`);
     aiLogger.store.saveChunks(bookHash, batch.length);
-    await aiStore.saveChunks(batch);
+    await store.saveChunks(batch);
   }
   onProgress?.({ current: batches, total: batches, phase: 'embedding', unit: 'batch' });
   return chunks;
@@ -254,8 +259,9 @@ export async function indexBook(
 ): Promise<void> {
   const startTime = Date.now();
   const title = extractTitle(bookDoc.metadata);
+  const store = indexStoreFor(settings);
 
-  if (await aiStore.isIndexed(bookHash)) {
+  if (await store.isIndexed(bookHash)) {
     aiLogger.rag.isIndexed(bookHash, true);
     return;
   }
@@ -277,8 +283,8 @@ export async function indexBook(
   try {
     onProgress?.({ current: 0, total: 1, phase: 'chunking' });
     // drop records left by an earlier interrupted run so they can't mix with this one
-    await aiStore.clearBook(bookHash);
-    const run = { bookDoc, bookHash, provider, cumulativeSizes, onProgress };
+    await store.clearBook(bookHash);
+    const run = { store, bookDoc, bookHash, provider, cumulativeSizes, onProgress };
     const allChunks =
       granularity === 'book' ? await indexWholeBook(run) : await indexByChapter(run);
 
@@ -290,7 +296,7 @@ export async function indexBook(
 
     onProgress?.({ current: 0, total: 2, phase: 'indexing' });
     aiLogger.store.saveBM25(bookHash);
-    await aiStore.saveBM25Index(bookHash, allChunks);
+    await store.saveBM25Index(bookHash, allChunks);
 
     // meta goes last: isIndexed() only reports true once every chunk is stored
     const meta: BookIndexMeta = {
@@ -305,7 +311,7 @@ export async function indexBook(
     };
     onProgress?.({ current: 1, total: 2, phase: 'indexing' });
     aiLogger.store.saveMeta(meta);
-    await aiStore.saveMeta(meta);
+    await store.saveMeta(meta);
 
     onProgress?.({ current: 2, total: 2, phase: 'indexing' });
     aiLogger.rag.indexComplete(bookHash, allChunks.length, Date.now() - startTime);
@@ -323,13 +329,14 @@ export async function hybridSearch(
   maxPage?: number,
 ): Promise<ScoredChunk[]> {
   aiLogger.search.query(query, maxPage);
+  const store = indexStoreFor(settings);
   let queryEmbedding: number[] | null = null;
 
   try {
     const provider = await resolveAIProvider(settings);
     // vectors from a different embedding model (e.g. the OpenRouter fallback for a book
     // indexed with LM Studio) can't be compared, so that case searches by keywords only
-    const meta = await aiStore.getMeta(bookHash);
+    const meta = await store.getMeta(bookHash);
     if (!meta || meta.embeddingModel === provider.getEmbeddingModelId()) {
       const { embedding } = await withRetryAndTimeout(
         () => embed({ model: provider.getEmbeddingModel(), value: query }),
@@ -342,7 +349,7 @@ export async function hybridSearch(
     // bm25 only fallback
   }
 
-  const results = await aiStore.hybridSearch(bookHash, queryEmbedding, query, topK, maxPage);
+  const results = await store.hybridSearch(bookHash, queryEmbedding, query, topK, maxPage);
   aiLogger.search.hybridResults(results.length, [...new Set(results.map((r) => r.searchMethod))]);
   return results;
 }
@@ -356,8 +363,9 @@ export async function hybridSearch(
 export async function chunksAtPosition(
   bookHash: string,
   { sectionIndex, position, count }: { sectionIndex: number; position: number; count: number },
+  store: IndexStore = aiStore,
 ): Promise<ScoredChunk[]> {
-  const chunks = await aiStore.getChunks(bookHash);
+  const chunks = await store.getChunks(bookHash);
   const upToHere = chunks.filter((c) => c.sectionIndex <= sectionIndex);
   if (!upToHere.length) return [];
   const section = Math.max(...upToHere.map((c) => c.sectionIndex));
@@ -376,7 +384,7 @@ export async function chunksAtPosition(
     .map(({ chunk }) => ({ ...chunk, score: 1, searchMethod: 'hybrid' as const }));
 }
 
-export async function clearBookIndex(bookHash: string): Promise<void> {
+export async function clearBookIndex(bookHash: string, store: IndexStore = aiStore): Promise<void> {
   aiLogger.store.clear(bookHash);
-  await aiStore.clearBook(bookHash);
+  await store.clearBook(bookHash);
 }

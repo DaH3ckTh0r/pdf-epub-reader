@@ -64,6 +64,8 @@ mod mobi_parser;
 mod ollama_server;
 mod parser_common;
 mod pdf_parser;
+#[cfg(desktop)]
+mod pg_index;
 mod range_file;
 mod sentry_config;
 #[cfg(desktop)]
@@ -702,6 +704,20 @@ pub fn run() {
             mcp_stdio::mcp_stdio_send,
             #[cfg(desktop)]
             mcp_stdio::mcp_stdio_stop,
+            #[cfg(desktop)]
+            pg_index::pg_index_test,
+            #[cfg(desktop)]
+            pg_index::pg_index_get_meta,
+            #[cfg(desktop)]
+            pg_index::pg_index_save_meta,
+            #[cfg(desktop)]
+            pg_index::pg_index_save_chunks,
+            #[cfg(desktop)]
+            pg_index::pg_index_chunks,
+            #[cfg(desktop)]
+            pg_index::pg_index_clear_book,
+            #[cfg(desktop)]
+            pg_index::pg_index_search,
         ])
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_persisted_scope::init())
@@ -812,6 +828,8 @@ pub fn run() {
             app.manage(ollama_server::OllamaServerState::default());
             #[cfg(desktop)]
             app.manage(mcp_stdio::McpStdioState::default());
+            #[cfg(desktop)]
+            app.manage(pg_index::PgIndexState::default());
 
             #[cfg(desktop)]
             {

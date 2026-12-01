@@ -5,12 +5,13 @@ import {
   indexBook as ragIndexBook,
   isBookIndexed,
 } from '../ragService';
-import { aiStore } from '../storage/aiStore';
+import { indexStoreFor, type IndexStore } from '../storage/indexStore';
 import type { AISettings, ScoredChunk } from '../types';
 import type { BackendIndexOptions, RetrievalBackend } from './retrievalBackend';
 
 /**
- * Thin RetrievalBackend façade around the legacy IndexedDB ragService so
+ * Thin RetrievalBackend façade around the legacy ragService, on the index
+ * store the settings choose (IndexedDB, or PostgreSQL on desktop), so
  * the chat adapter can hold a uniform reference. No behaviour change vs.
  * the pre-Reedy code path — just decouples the adapter from direct module
  * imports so we can swap to Reedy without `if (backendKind === ...)`
@@ -19,10 +20,14 @@ import type { BackendIndexOptions, RetrievalBackend } from './retrievalBackend';
 export class LegacyIdbBackend implements RetrievalBackend {
   readonly kind = 'legacy-idb' as const;
 
-  constructor(private readonly settings: AISettings) {}
+  private readonly store: IndexStore;
+
+  constructor(private readonly settings: AISettings) {
+    this.store = indexStoreFor(settings);
+  }
 
   isIndexed(bookHash: string): Promise<boolean> {
-    return isBookIndexed(bookHash);
+    return isBookIndexed(bookHash, this.store);
   }
 
   async indexBook(
@@ -39,7 +44,7 @@ export class LegacyIdbBackend implements RetrievalBackend {
   }
 
   clearBook(bookHash: string): Promise<void> {
-    return aiStore.clearBook(bookHash);
+    return this.store.clearBook(bookHash);
   }
 
   searchForSystemPrompt(
@@ -54,6 +59,6 @@ export class LegacyIdbBackend implements RetrievalBackend {
     bookHash: string,
     options: { sectionIndex: number; position: number; count: number },
   ): Promise<ScoredChunk[]> {
-    return chunksAtPosition(bookHash, options);
+    return chunksAtPosition(bookHash, options, this.store);
   }
 }

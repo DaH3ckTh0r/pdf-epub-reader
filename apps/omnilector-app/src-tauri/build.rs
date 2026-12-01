@@ -88,6 +88,13 @@ fn main() {
             "mcp_stdio_start",
             "mcp_stdio_send",
             "mcp_stdio_stop",
+            "pg_index_test",
+            "pg_index_get_meta",
+            "pg_index_save_meta",
+            "pg_index_save_chunks",
+            "pg_index_chunks",
+            "pg_index_clear_book",
+            "pg_index_search",
         ]),
     ))
     .expect("failed to run tauri-build");

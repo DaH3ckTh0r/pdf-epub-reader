@@ -61,6 +61,11 @@ export interface AISettings {
    * chapters, embedded in fixed-size batches.
    */
   indexGranularity?: IndexGranularity;
+  /**
+   * Where book indexes are kept. PostgreSQL (with pgvector) is desktop only;
+   * its connection string is kept in the OS keychain (see indexStore.ts).
+   */
+  indexStorage?: 'indexeddb' | 'postgres';
 
   /**
    * Reedy MVP retrieval (Turso vector + Tantivy FTS + CFI citations).

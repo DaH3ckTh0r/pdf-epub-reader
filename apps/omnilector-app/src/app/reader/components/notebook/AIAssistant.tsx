@@ -27,6 +27,7 @@ import type { EmbeddingProgress, AISettings } from '@/services/ai/types';
 import type { RetrievedChunk } from '@/services/reedy/retrieval/BookRetriever';
 import { useEnv } from '@/context/EnvContext';
 import { isTauriAppPlatform } from '@/services/environment';
+import { eventDispatcher } from '@/utils/event';
 import type { AppService } from '@/types/system';
 import { ReedyAssistant } from '@/services/reedy/ui/ReedyAssistant';
 import type { ReadingContextSnapshot } from '@/services/reedy/tools/builtins/types';
@@ -327,10 +328,18 @@ const LegacyAIAssistant = ({ bookKey }: AIAssistantProps) => {
   // check if book is indexed on mount
   useEffect(() => {
     if (bookHash && backend) {
-      backend.isIndexed(bookHash).then((result) => {
-        setIndexed(result);
-        setIsLoading(false);
-      });
+      backend
+        .isIndexed(bookHash)
+        .then(setIndexed)
+        .catch((e) => {
+          // e.g. the PostgreSQL index store can't be reached
+          setIndexed(false);
+          eventDispatcher.dispatch('toast', {
+            message: `${_('Could not read the book index')}: ${String(e)}`,
+            type: 'error',
+          });
+        })
+        .finally(() => setIsLoading(false));
     } else if (!backend) {
       setIsLoading(false);
     } else {
@@ -345,7 +354,11 @@ const LegacyAIAssistant = ({ bookKey }: AIAssistantProps) => {
       await backend.indexBook(bookData.bookDoc, bookHash, { onProgress: setIndexProgress });
       setIndexed(true);
     } catch (e) {
-      aiLogger.rag.indexError(bookHash, (e as Error).message);
+      aiLogger.rag.indexError(bookHash, String(e));
+      eventDispatcher.dispatch('toast', {
+        message: `${_('Could not index the book')}: ${String(e)}`,
+        type: 'error',
+      });
     } finally {
       setIsIndexing(false);
       setIndexProgress(null);

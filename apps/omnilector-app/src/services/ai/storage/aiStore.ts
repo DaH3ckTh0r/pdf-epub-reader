@@ -1,5 +1,6 @@
 import { TextChunk, ScoredChunk, BookIndexMeta, AIConversation, AIMessage } from '../types';
 import { aiLogger } from '../logger';
+import { mergeHybridResults } from './mergeResults';
 import { copyLegacyDatabase } from '@/services/legacyNameMigration';
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -29,7 +30,7 @@ function cosineSimilarity(a: number[], b: number[]): number {
   return denom === 0 ? 0 : dot / denom;
 }
 
-class AIStore {
+export class AIStore {
   private db: IDBDatabase | null = null;
   private chunkCache = new Map<string, TextChunk[]>();
   private indexCache = new Map<string, lunr.Index>();
@@ -290,24 +291,7 @@ class AIStore {
       queryEmbedding ? this.vectorSearch(bookHash, queryEmbedding, topK * 2, maxPage) : [],
       this.bm25Search(bookHash, query, topK * 2, maxPage),
     ]);
-    const normalize = (results: ScoredChunk[], weight: number) => {
-      if (results.length === 0) return [];
-      const max = Math.max(...results.map((r) => r.score));
-      return results.map((r) => ({ ...r, score: max > 0 ? (r.score / max) * weight : 0 }));
-    };
-    const weighted = [...normalize(vectorResults, 1.0), ...normalize(bm25Results, 0.8)];
-    const merged = new Map<string, ScoredChunk>();
-    for (const r of weighted) {
-      const key = r.text.slice(0, 100);
-      const existing = merged.get(key);
-      if (existing) {
-        existing.score = Math.max(existing.score, r.score);
-        existing.searchMethod = 'hybrid';
-      } else merged.set(key, { ...r });
-    }
-    return Array.from(merged.values())
-      .sort((a, b) => b.score - a.score)
-      .slice(0, topK);
+    return mergeHybridResults(vectorResults, bm25Results, topK);
   }
 
   async clearBook(bookHash: string): Promise<void> {
