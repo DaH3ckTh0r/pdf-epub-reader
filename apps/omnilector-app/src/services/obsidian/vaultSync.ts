@@ -53,6 +53,18 @@ const newNoteFile = async (appService: AppService, folder: string, title: string
   }
 };
 
+/** Writes a document (e.g. a study export) into the vault folder as a new note; returns its file name. */
+export const saveDocumentToVault = async (
+  appService: AppService,
+  folder: string,
+  title: string,
+  text: string,
+) => {
+  const file = await newNoteFile(appService, folder, title);
+  await appService.writeFile(`${folder}/${file}`, 'None', text);
+  return file;
+};
+
 const copyCover = async (appService: AppService, folder: string, book: Book) => {
   const name = `${book.hash}.png`;
   try {

@@ -6,6 +6,8 @@ import { useTranslation } from '@/hooks/useTranslation';
 import { useAIChatStore } from '@/store/aiChatStore';
 import { useBookDataStore } from '@/store/bookDataStore';
 import { useNotebookDocumentStore } from '@/store/notebookDocumentStore';
+import { useSettingsStore } from '@/store/settingsStore';
+import { saveDocumentToVault } from '@/services/obsidian/vaultSync';
 import { aiStore } from '@/services/ai/storage/aiStore';
 import { buildStudyDocument } from '@/services/ai/sessionDocument';
 import { folderTree, type FolderNode } from '@/services/ai/sessionFolders';
@@ -34,6 +36,8 @@ const ExportStudyDialog: React.FC<{ bookHash: string; isOpen: boolean; onClose: 
   const { appService } = useEnv();
   const { conversations, activeConversationId, messages } = useAIChatStore();
   const notes = useNotebookDocumentStore((s) => s.sessions[bookHash]?.content ?? '');
+  const obsidian = useSettingsStore((s) => s.settings.obsidian);
+  const vaultFolder = obsidian?.enabled && obsidian.folder ? obsidian.folder : '';
   const tree = useMemo(
     () => folderTree(conversations.filter((c) => c.bookHash === bookHash)),
     [conversations, bookHash],
@@ -54,7 +58,7 @@ const ExportStudyDialog: React.FC<{ bookHash: string; isOpen: boolean; onClose: 
       return next;
     });
 
-  const handleExport = async (format: 'md' | 'pdf') => {
+  const handleExport = async (format: 'md' | 'pdf' | 'obsidian') => {
     const book = useBookDataStore.getState().getBookData(bookHash)?.book;
     if (!book) return;
     setBusy(true);
@@ -74,6 +78,13 @@ const ExportStudyDialog: React.FC<{ bookHash: string; isOpen: boolean; onClose: 
       const title = makeSafeFilename(`${book.title} - ${_('Study notes')}`);
       if (format === 'md') {
         await appService?.saveFile(`${title}.md`, doc, { mimeType: 'text/markdown' });
+      } else if (format === 'obsidian') {
+        if (!appService) return;
+        const file = await saveDocumentToVault(appService, vaultFolder, title, doc);
+        eventDispatcher.dispatch('toast', {
+          message: _('Saved to Obsidian as {{file}}', { file }),
+          type: 'info',
+        });
       } else {
         await printMarkdown(doc, title);
       }
@@ -146,17 +157,19 @@ const ExportStudyDialog: React.FC<{ bookHash: string; isOpen: boolean; onClose: 
           <button type='button' className='btn btn-ghost btn-sm eink-bordered' onClick={onClose}>
             {_('Cancel')}
           </button>
-          {(['md', 'pdf'] as const).map((format) => (
-            <button
-              key={format}
-              type='button'
-              className='btn btn-contrast btn-sm'
-              disabled={busy || chosen.size === 0}
-              onClick={() => void handleExport(format)}
-            >
-              {format === 'md' ? _('Markdown') : _('PDF')}
-            </button>
-          ))}
+          {(['md', 'pdf', ...(vaultFolder ? (['obsidian'] as const) : [])] as const).map(
+            (format) => (
+              <button
+                key={format}
+                type='button'
+                className='btn btn-contrast btn-sm'
+                disabled={busy || chosen.size === 0}
+                onClick={() => void handleExport(format)}
+              >
+                {format === 'md' ? _('Markdown') : format === 'pdf' ? _('PDF') : 'Obsidian'}
+              </button>
+            ),
+          )}
         </div>
       </div>
     </Dialog>

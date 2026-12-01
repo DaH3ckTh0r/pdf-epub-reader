@@ -1,6 +1,10 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest';
-import { syncBookToVault, toVaultHighlights } from '@/services/obsidian/vaultSync';
+import {
+  saveDocumentToVault,
+  syncBookToVault,
+  toVaultHighlights,
+} from '@/services/obsidian/vaultSync';
 import type { VaultHighlight } from '@/services/obsidian/vaultNote';
 import type { Book, BookNote } from '@/types/book';
 import type { AppService } from '@/types/system';
@@ -92,5 +96,24 @@ describe('toVaultHighlights', () => {
       updatedAt: createdAt,
     } as BookNote;
     expect(toVaultHighlights('h1', [note], () => null)[0]!.createdAt).toBe(createdAt);
+  });
+});
+
+describe('saveDocumentToVault', () => {
+  it('writes the document as a new note and never replaces one already there', async () => {
+    const appService = memoryAppService();
+
+    expect(await saveDocumentToVault(appService, FOLDER, 'Dune - Study notes', '# one')).toBe(
+      'Dune - Study notes.md',
+    );
+    expect(await saveDocumentToVault(appService, FOLDER, 'Dune - Study notes', '# two')).toBe(
+      'Dune - Study notes 2.md',
+    );
+    expect(await appService.readFile(`${FOLDER}/Dune - Study notes.md`, 'None', 'text')).toBe(
+      '# one',
+    );
+    expect(await appService.readFile(`${FOLDER}/Dune - Study notes 2.md`, 'None', 'text')).toBe(
+      '# two',
+    );
   });
 });
