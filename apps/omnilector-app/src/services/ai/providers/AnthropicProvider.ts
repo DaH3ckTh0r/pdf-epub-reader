@@ -6,7 +6,7 @@ import { AI_TIMEOUTS } from '../utils/retry';
 import { getAIFetch } from '../utils/httpFetch';
 import { OllamaProvider } from './OllamaProvider';
 import { OpenRouterProvider } from './OpenRouterProvider';
-import { embeddingSourceFor } from '../embeddingSource';
+import { embeddingModelIdFor, embeddingSourceFor } from '../embeddingSource';
 
 const ANTHROPIC_API = 'https://api.anthropic.com/v1';
 const DEFAULT_MODEL = 'claude-opus-5-5';
@@ -50,6 +50,10 @@ export class AnthropicProvider implements AIProvider {
     return embeddingSourceFor(this.settings) === 'openai-compatible'
       ? new OpenRouterProvider(this.settings).getEmbeddingModel()
       : new OllamaProvider(this.settings).getEmbeddingModel();
+  }
+
+  getEmbeddingModelId(): string {
+    return embeddingModelIdFor(this.settings);
   }
 
   async isAvailable(): Promise<boolean> {

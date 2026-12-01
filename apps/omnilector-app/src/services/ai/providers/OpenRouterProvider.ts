@@ -65,8 +65,11 @@ export class OpenRouterProvider implements AIProvider {
   }
 
   getEmbeddingModel(): EmbeddingModel {
-    const modelId = this.settings.openrouterEmbeddingModel || DEFAULT_EMBEDDING_MODEL;
-    return this.client.textEmbeddingModel(modelId);
+    return this.client.textEmbeddingModel(this.getEmbeddingModelId());
+  }
+
+  getEmbeddingModelId(): string {
+    return this.settings.openrouterEmbeddingModel || DEFAULT_EMBEDDING_MODEL;
   }
 
   async isAvailable(): Promise<boolean> {

@@ -1,7 +1,8 @@
 import type { LanguageModel, EmbeddingModel } from 'ai';
 import type { AssistantRoleId } from './roles';
+import type { CitationStyle } from '@/utils/citation';
 
-export type AIProviderName = 'ollama' | 'anthropic' | 'openrouter';
+export type AIProviderName = 'lmstudio' | 'ollama' | 'anthropic' | 'openrouter';
 
 export interface AIProvider {
   id: AIProviderName;
@@ -10,6 +11,8 @@ export interface AIProvider {
 
   getModel(): LanguageModel;
   getEmbeddingModel(): EmbeddingModel;
+  /** Id of the model getEmbeddingModel() returns; stored with an index to detect model changes. */
+  getEmbeddingModelId(): string;
 
   isAvailable(): Promise<boolean>;
   healthCheck(): Promise<boolean>;
@@ -18,6 +21,11 @@ export interface AIProvider {
 export interface AISettings {
   enabled: boolean;
   provider: AIProviderName;
+
+  // LM Studio's OpenAI-compatible server. Empty model ids mean "pick from what LM Studio lists".
+  lmstudioBaseUrl?: string;
+  lmstudioModel?: string;
+  lmstudioEmbeddingModel?: string;
 
   ollamaBaseUrl: string;
   ollamaModel: string;
@@ -41,6 +49,8 @@ export interface AISettings {
   spoilerProtection: boolean;
   /** Who the assistant is in the AI tab (default: Reading Companion). */
   assistantRole?: AssistantRoleId;
+  /** How a passage shared from the book references its page. */
+  citationStyle?: CitationStyle;
   maxContextChunks: number;
   indexingMode: 'on-demand' | 'background';
 
@@ -66,6 +76,7 @@ export interface TextChunk {
   id: string;
   bookHash: string;
   sectionIndex: number;
+  chapterIndex: number; // position of the TOC chapter this chunk was embedded with
   chapterTitle: string;
   text: string;
   embedding?: number[];
@@ -100,6 +111,7 @@ export interface EmbeddingProgress {
   current: number;
   total: number;
   phase: 'chunking' | 'embedding' | 'indexing';
+  chapterTitle?: string;
 }
 
 // stored AI conversation for a book

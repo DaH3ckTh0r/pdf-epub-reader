@@ -11,5 +11,6 @@ export type AnnotationToolType =
   | 'translate'
   | 'tts'
   | 'proofread'
+  | 'askai'
   | 'share'
   | 'quotecard';

@@ -42,6 +42,15 @@ export interface RetrievalBackend {
   ): Promise<ScoredChunk[]>;
 
   /**
+   * Legacy IDB path only. The passages on the page the reader has open,
+   * sent with every question (see ragService.chunksAtPosition).
+   */
+  chunksAtPosition?(
+    bookHash: string,
+    options: { sectionIndex: number; position: number; count: number },
+  ): Promise<ScoredChunk[]>;
+
+  /**
    * Reedy path only. Returns the Vercel `ai`-SDK Tool the adapter passes
    * via `streamText({ tools: { lookupPassage: ... } })`. `undefined` on
    * legacy.

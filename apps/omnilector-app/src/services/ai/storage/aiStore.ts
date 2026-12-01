@@ -145,7 +145,8 @@ class AIStore {
       const store = tx.objectStore(CHUNKS_STORE);
       for (const chunk of chunks) store.put(chunk);
       tx.oncomplete = () => {
-        this.chunkCache.set(bookHash, chunks);
+        // chunks may arrive one chapter at a time; reload the full set on next read
+        this.chunkCache.delete(bookHash);
         resolve();
       };
       tx.onerror = () => {

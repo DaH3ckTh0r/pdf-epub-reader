@@ -85,6 +85,9 @@ fn main() {
             "ollama_server_status",
             "start_ollama_server",
             "stop_ollama_server",
+            "mcp_stdio_start",
+            "mcp_stdio_send",
+            "mcp_stdio_stop",
         ]),
     ))
     .expect("failed to run tauri-build");

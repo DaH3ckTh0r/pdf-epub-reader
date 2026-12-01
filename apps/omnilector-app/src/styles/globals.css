@@ -1056,6 +1056,84 @@
     font-weight: bold;
   }
 
+  /* Code snippets in AI answers (components/assistant/CodeSnippet.tsx): GitHub
+     Dark colors on the snippet's dark background. The chat bubbles force their
+     text color on everything inside (`[&_*]:text-base-content!`), so these are
+     !important and one step more specific. E-ink drops the colors and marks
+     keywords in bold instead. */
+  pre.aui-code,
+  pre.aui-code code,
+  pre.aui-code * {
+    color: #e6edf3 !important;
+  }
+  div.aui-code-header,
+  div.aui-code-header * {
+    color: #c9d1d9 !important;
+  }
+  .aui-code .hljs-doctag,
+  .aui-code .hljs-keyword,
+  .aui-code .hljs-template-tag,
+  .aui-code .hljs-template-variable,
+  .aui-code .hljs-type,
+  .aui-code .hljs-variable.language_ {
+    color: #ff7b72 !important;
+  }
+  .aui-code .hljs-title,
+  .aui-code .hljs-title.class_,
+  .aui-code .hljs-title.function_ {
+    color: #d2a8ff !important;
+  }
+  .aui-code .hljs-attr,
+  .aui-code .hljs-attribute,
+  .aui-code .hljs-literal,
+  .aui-code .hljs-meta,
+  .aui-code .hljs-number,
+  .aui-code .hljs-operator,
+  .aui-code .hljs-selector-attr,
+  .aui-code .hljs-selector-class,
+  .aui-code .hljs-selector-id,
+  .aui-code .hljs-variable,
+  .aui-code .hljs-section {
+    color: #79c0ff !important;
+  }
+  .aui-code .hljs-regexp,
+  .aui-code .hljs-string {
+    color: #a5d6ff !important;
+  }
+  .aui-code .hljs-built_in,
+  .aui-code .hljs-symbol {
+    color: #ffa657 !important;
+  }
+  .aui-code .hljs-code,
+  .aui-code .hljs-comment,
+  .aui-code .hljs-formula {
+    color: #8b949e !important;
+  }
+  .aui-code .hljs-name,
+  .aui-code .hljs-quote,
+  .aui-code .hljs-selector-pseudo,
+  .aui-code .hljs-selector-tag,
+  .aui-code .hljs-addition {
+    color: #7ee787 !important;
+  }
+  .aui-code .hljs-deletion {
+    color: #ffa198 !important;
+  }
+  .aui-code .hljs-bullet {
+    color: #f2cc60 !important;
+  }
+  [data-eink='true'] pre.aui-code,
+  [data-eink='true'] pre.aui-code *,
+  [data-eink='true'] pre.aui-code [class*='hljs-'],
+  [data-eink='true'] div.aui-code-header,
+  [data-eink='true'] div.aui-code-header * {
+    color: var(--color-base-content) !important;
+  }
+  [data-eink='true'] .aui-code .hljs-keyword,
+  [data-eink='true'] .aui-code .hljs-built_in {
+    font-weight: bold;
+  }
+
   [data-eink='true'] .eink-bordered {
     border-width: 1px !important;
     border-color: var(--color-base-content) !important;

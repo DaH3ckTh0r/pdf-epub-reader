@@ -24,11 +24,13 @@ export const ALL_ANNOTATION_TOOL_TYPES: AnnotationToolType[] = [
   'translate',
   'tts',
   'proofread',
+  'askai',
   'share',
   'quotecard',
 ];
 
-// Default toolbar: the eight pre-existing tools in their original order.
+// Default toolbar: the eight pre-existing tools in their original order, then
+// 'askai', which starts a discussion of the selection in the AI tab.
 // 'share' starts hidden in the Available tray per the #4014 design, and
 // 'copylink' is opt-in the same way (#5452) — a niche action most readers
 // never need, reachable by adding it in Customize Toolbar. So is
@@ -45,12 +47,21 @@ export const DEFAULT_ANNOTATION_TOOLBAR_ITEMS: AnnotationToolType[] = [
   'translate',
   'tts',
   'proofread',
+  'askai',
 ];
+
+// Settings store the whole list, so a toolbar saved before 'askai' joined the
+// default would never show it. A list equal to that previous default was never
+// customized: read it as the current default. Customized lists stay as saved.
+const isPreviousDefault = (items: AnnotationToolType[]) => {
+  const previous = DEFAULT_ANNOTATION_TOOLBAR_ITEMS.filter((type) => type !== 'askai');
+  return items.length === previous.length && items.every((type, i) => type === previous[i]);
+};
 
 // Drop unknown/duplicate entries; fall back to the default when unset (a
 // pre-existing per-book config may not carry the field yet).
 const sanitize = (items: AnnotationToolType[] | undefined): AnnotationToolType[] => {
-  const source = items ?? DEFAULT_ANNOTATION_TOOLBAR_ITEMS;
+  const source = !items || isPreviousDefault(items) ? DEFAULT_ANNOTATION_TOOLBAR_ITEMS : items;
   const seen = new Set<AnnotationToolType>();
   const out: AnnotationToolType[] = [];
   for (const type of source) {

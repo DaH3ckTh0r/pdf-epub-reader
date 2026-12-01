@@ -9,17 +9,18 @@ import {
   useIsMarkdownCodeBlock,
 } from '@assistant-ui/react-markdown';
 import remarkGfm from 'remark-gfm';
-import { type FC, memo, useState } from 'react';
-import { CheckIcon, CopyIcon } from 'lucide-react';
+import { type FC, memo } from 'react';
 
-import { TooltipIconButton } from './TooltipIconButton';
 import { MermaidSyntaxHighlighter } from './MermaidDiagram';
+import { CodeSnippetHeader, CodeSyntaxHighlighter } from './CodeSnippet';
+import { AnswerImage, answerUrlTransform } from './AnswerImage';
 import { cn } from '@/utils/tailwind';
 
 const MarkdownTextImpl = () => {
   return (
     <MarkdownTextPrimitive
       remarkPlugins={[remarkGfm]}
+      urlTransform={answerUrlTransform}
       className='aui-md'
       components={defaultComponents}
       componentsByLanguage={MERMAID}
@@ -32,38 +33,10 @@ export const MarkdownText = memo(MarkdownTextImpl);
 // ```mermaid blocks are drawn as diagrams.
 const MERMAID = { mermaid: { SyntaxHighlighter: MermaidSyntaxHighlighter } };
 
-const CodeHeader: FC<CodeHeaderProps> = ({ language, code }) => {
-  const { isCopied, copyToClipboard } = useCopyToClipboard();
-  const onCopy = () => {
-    if (!code || isCopied) return;
-    copyToClipboard(code);
-  };
-
-  return (
-    <div className='bg-muted text-foreground mt-4 flex items-center justify-between gap-4 rounded-t-lg px-4 py-2 text-sm font-semibold'>
-      <span className='lowercase [&>span]:text-xs'>{language}</span>
-      <TooltipIconButton tooltip='Copy' onClick={onCopy}>
-        {!isCopied && <CopyIcon className='size-3' />}
-        {isCopied && <CheckIcon className='size-3' />}
-      </TooltipIconButton>
-    </div>
-  );
-};
-
-const useCopyToClipboard = ({ copiedDuration = 3000 }: { copiedDuration?: number } = {}) => {
-  const [isCopied, setIsCopied] = useState<boolean>(false);
-
-  const copyToClipboard = (value: string) => {
-    if (!value) return;
-
-    navigator.clipboard.writeText(value).then(() => {
-      setIsCopied(true);
-      setTimeout(() => setIsCopied(false), copiedDuration);
-    });
-  };
-
-  return { isCopied, copyToClipboard };
-};
+// A snippet's header: its language and a copy button.
+const CodeHeader: FC<CodeHeaderProps> = ({ language, code }) => (
+  <CodeSnippetHeader language={language} code={code.replace(/\n$/, '')} />
+);
 
 const defaultComponents = memoizeMarkdownComponents({
   h1: ({ className, ...props }) => (
@@ -134,5 +107,7 @@ const defaultComponents = memoizeMarkdownComponents({
       />
     );
   },
+  img: AnswerImage,
   CodeHeader,
+  SyntaxHighlighter: CodeSyntaxHighlighter,
 });

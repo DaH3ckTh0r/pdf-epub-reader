@@ -1,5 +1,10 @@
 import type { BookDoc } from '@/libs/document';
-import { hybridSearch, indexBook as ragIndexBook, isBookIndexed } from '../ragService';
+import {
+  chunksAtPosition,
+  hybridSearch,
+  indexBook as ragIndexBook,
+  isBookIndexed,
+} from '../ragService';
 import { aiStore } from '../storage/aiStore';
 import type { AISettings, ScoredChunk } from '../types';
 import type { BackendIndexOptions, RetrievalBackend } from './retrievalBackend';
@@ -43,5 +48,12 @@ export class LegacyIdbBackend implements RetrievalBackend {
     options: { topK: number; spoilerBoundPosition?: number },
   ): Promise<ScoredChunk[]> {
     return hybridSearch(bookHash, query, this.settings, options.topK, options.spoilerBoundPosition);
+  }
+
+  chunksAtPosition(
+    bookHash: string,
+    options: { sectionIndex: number; position: number; count: number },
+  ): Promise<ScoredChunk[]> {
+    return chunksAtPosition(bookHash, options);
   }
 }

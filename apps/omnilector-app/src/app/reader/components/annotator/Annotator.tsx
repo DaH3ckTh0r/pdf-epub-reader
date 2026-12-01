@@ -18,6 +18,7 @@ import { getLocale, getOSPlatform, makeSafeFilename, uniqueId } from '@/utils/mi
 import { useThemeStore } from '@/store/themeStore';
 import { useBookDataStore } from '@/store/bookDataStore';
 import { getBookProgress, useBookProgress } from '@/store/readerProgressStore';
+import { citationSourceFor } from '@/utils/citation';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useReaderStore } from '@/store/readerStore';
 import { useNotebookStore } from '@/store/notebookStore';
@@ -2123,6 +2124,24 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
     handleDismissPopupAndSelection();
   };
 
+  // Starts a discussion of the selection in the Study Panel's AI tab: the text
+  // waits above the composer, read-only, for the reader's question.
+  const handleDiscussWithAI = () => {
+    const text = selection?.text?.trim();
+    if (!text) return;
+    const { book, bookDoc } = bookData;
+    const source = citationSourceFor({
+      book: { title: book?.title ?? '', author: book?.author ?? '', metadata: book?.metadata },
+      pageList: bookDoc?.pageList,
+      progress: getBookProgress(bookKey),
+      referencePageCount: viewSettings.referencePageCount,
+    });
+    useNotebookStore.getState().setAiQuote({ text, source });
+    setNotebookActiveTab('ai');
+    setNotebookVisible(true);
+    handleDismissPopupAndSelection();
+  };
+
   // Asks the AI context dictionary alone, so it can stay off in the dictionary
   // list and spend no tokens on everyday lookups (#7497).
   const handleContextDictionary = () => {
@@ -2888,6 +2907,13 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
           Icon,
           onClick: handleProofread,
           disabled: !supportsProofread(bookData.book?.format) || popupSelectionNoCfi,
+        };
+      case 'askai':
+        return {
+          tooltipText: _(label),
+          Icon,
+          onClick: handleDiscussWithAI,
+          disabled: !settings.aiSettings?.enabled,
         };
       case 'share':
         return { tooltipText: _(label), Icon, onClick: handleShare };

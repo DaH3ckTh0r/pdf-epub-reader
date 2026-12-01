@@ -9,6 +9,7 @@ import {
   MessagePrimitive,
   ThreadPrimitive,
   useAssistantState,
+  useComposerRuntime,
   useThreadViewport,
   useThread,
 } from '@assistant-ui/react';
@@ -24,6 +25,7 @@ import {
   RefreshCwIcon,
   SquareIcon,
   Trash2Icon,
+  XIcon,
 } from 'lucide-react';
 
 import { MarkdownText } from './MarkdownText';
@@ -46,6 +48,13 @@ interface ThreadProps {
   hasActiveConversation?: boolean;
   /** Rendered under the composer, e.g. the host's model picker. */
   footer?: ReactNode;
+  /** Book text the reader chose to discuss; sent as a quote ahead of their next message. */
+  quote?: string | null;
+  onClearQuote?: () => void;
+  /** Where the quote comes from (Markdown), sent with it. */
+  quoteReference?: string;
+  /** Rendered in the quote box, e.g. the host's reference style picker. */
+  quoteControls?: ReactNode;
 }
 
 const LoadingOverlay: FC<{ isVisible: boolean }> = ({ isVisible }) => {
@@ -104,6 +113,10 @@ const ScrollToBottomButton: FC = () => {
 };
 
 export const Thread: FC<ThreadProps> = ({
+  quote,
+  onClearQuote,
+  quoteReference,
+  quoteControls,
   sources = [],
   onSourceClick,
   onClear,
@@ -177,7 +190,14 @@ export const Thread: FC<ThreadProps> = ({
             <p className='text-base-content/60 mb-4 text-xs'>
               Get answers based on the book content
             </p>
-            <Composer onClear={onClear} onResetIndex={onResetIndex} />
+            <Composer
+              onClear={onClear}
+              onResetIndex={onResetIndex}
+              quote={quote}
+              onClearQuote={onClearQuote}
+              quoteReference={quoteReference}
+              quoteControls={quoteControls}
+            />
             {footer}
           </div>
         </ThreadPrimitive.Empty>
@@ -216,7 +236,14 @@ export const Thread: FC<ThreadProps> = ({
           <ScrollToBottomButton />
         </div>
 
-        <Composer onClear={onClear} onResetIndex={onResetIndex} />
+        <Composer
+          onClear={onClear}
+          onResetIndex={onResetIndex}
+          quote={quote}
+          onClearQuote={onClearQuote}
+          quoteReference={quoteReference}
+          quoteControls={quoteControls}
+        />
         {footer}
       </AssistantIf>
     </ThreadPrimitive.Root>
@@ -226,19 +253,94 @@ export const Thread: FC<ThreadProps> = ({
 interface ComposerProps {
   onClear?: () => void;
   onResetIndex?: () => void;
+  quote?: string | null;
+  onClearQuote?: () => void;
+  quoteReference?: string;
+  quoteControls?: ReactNode;
 }
 
-const Composer: FC<ComposerProps> = ({ onClear, onResetIndex }) => {
+const blockquote = (text: string) =>
+  text
+    .split('\n')
+    .map((line) => (line.trim() ? `> ${line}` : '>'))
+    .join('\n');
+
+// The quoted book text as a Markdown blockquote ahead of the reader's message,
+// so the model, the chat bubble and the saved session all keep it. Its
+// reference closes the quote; a multi-line one (BibTeX) as a code block.
+const withQuote = (quote: string, text: string, reference?: string) => {
+  const cite = !reference
+    ? ''
+    : reference.includes('\n')
+      ? `\n>\n${blockquote(`\`\`\`bibtex\n${reference}\n\`\`\``)}`
+      : `\n>\n> — ${reference}`;
+  return `${blockquote(quote)}${cite}\n\n${text}`;
+};
+
+const Composer: FC<ComposerProps> = ({
+  onClear,
+  onResetIndex,
+  quote,
+  onClearQuote,
+  quoteReference,
+  quoteControls,
+}) => {
   const isEmpty = useAssistantState((s) => s.composer.isEmpty);
   const isRunning = useAssistantState((s) => s.thread.isRunning);
+  const composer = useComposerRuntime();
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+
+  useEffect(() => {
+    if (quote) inputRef.current?.focus();
+  }, [quote]);
+
+  // Runs before the composer sends (Enter and the send button both submit the form).
+  const handleSubmit = () => {
+    const text = composer.getState().text;
+    if (!quote || !text.trim() || isRunning) return;
+    composer.setText(withQuote(quote, text, quoteReference));
+    onClearQuote?.();
+  };
 
   return (
     <ComposerPrimitive.Root
       className='group/composer animate-in fade-in slide-in-from-bottom-2 mx-auto mb-2 w-full duration-300'
       data-empty={isEmpty}
       data-running={isRunning}
+      onSubmit={handleSubmit}
     >
       <div className='bg-base-200 ring-base-content/10 focus-within:ring-base-content/20 overflow-hidden rounded-2xl shadow-xs ring-1 ring-inset transition-all duration-200'>
+        {quote && (
+          <div
+            data-testid='composer-quote'
+            className='bg-base-100 border-base-content/10 eink-bordered mx-1.5 mt-1.5 flex items-start gap-1 rounded-xl border p-2'
+          >
+            <div className='min-w-0 flex-1'>
+              <p className='text-base-content/80 border-base-content/30 max-h-28 overflow-y-auto border-s-2 ps-2 text-xs whitespace-pre-wrap italic select-none'>
+                {quote}
+              </p>
+              {(quoteReference || quoteControls) && (
+                <div className='mt-1.5 flex items-start gap-1.5 ps-2'>
+                  {quoteControls}
+                  {quoteReference && (
+                    <p className='text-base-content/60 max-h-20 min-w-0 flex-1 overflow-y-auto text-[11px] break-words whitespace-pre-wrap'>
+                      {quoteReference.replace(/\*/g, '')}
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
+            <button
+              type='button'
+              onClick={onClearQuote}
+              className='text-base-content/60 hover:bg-base-300 hover:text-base-content flex size-5 shrink-0 items-center justify-center rounded-full transition-colors'
+              aria-label='Remove quoted text'
+              title='Remove quoted text'
+            >
+              <XIcon className='size-3' />
+            </button>
+          </div>
+        )}
         <div className='flex items-end gap-0.5 p-1.5'>
           {onClear && (
             <button
@@ -264,7 +366,8 @@ const Composer: FC<ComposerProps> = ({ onClear, onResetIndex }) => {
           )}
 
           <ComposerPrimitive.Input
-            placeholder='Ask about this book...'
+            ref={inputRef}
+            placeholder={quote ? 'Ask or comment about this passage...' : 'Ask about this book...'}
             rows={1}
             className='text-base-content placeholder:text-base-content/40 my-1 h-5 max-h-[200px] min-w-0 flex-1 resize-none bg-transparent text-sm leading-5 outline-hidden'
           />

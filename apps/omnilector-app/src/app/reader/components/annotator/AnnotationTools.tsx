@@ -5,7 +5,13 @@ import { FiLink } from 'react-icons/fi';
 import { FiShare } from 'react-icons/fi';
 import { FiImage } from 'react-icons/fi';
 import { PiHighlighterFill } from 'react-icons/pi';
-import { LuBookA, LuBookOpenText, LuBookPlus, LuSparkles } from 'react-icons/lu';
+import {
+  LuBookA,
+  LuBookOpenText,
+  LuBookPlus,
+  LuMessageSquareQuote,
+  LuSparkles,
+} from 'react-icons/lu';
 import { BsPencilSquare } from 'react-icons/bs';
 import { BsTranslate } from 'react-icons/bs';
 import { FaHeadphones } from 'react-icons/fa6';
@@ -115,6 +121,12 @@ export const annotationToolButtons = createAnnotationToolButtons([
     label: _('Proofread'),
     tooltip: _('Proofread text after selection'),
     Icon: IoIosBuild,
+  },
+  {
+    type: 'askai',
+    label: _('Discuss with AI'),
+    tooltip: _('Discuss the selected text with the AI assistant'),
+    Icon: LuMessageSquareQuote,
   },
   {
     type: 'share',

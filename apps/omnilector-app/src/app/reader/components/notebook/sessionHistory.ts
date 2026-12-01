@@ -33,6 +33,15 @@ const messageText = (msg: ThreadMessage) =>
     .map((part) => part.text)
     .join('\n');
 
+// A message that discusses quoted book text ("Discuss with AI") opens with a
+// Markdown blockquote; name the session after the question that follows it.
+const sessionTitle = (content: string) =>
+  content
+    .split('\n')
+    .filter((line) => !line.startsWith('>'))
+    .join(' ')
+    .trim() || content;
+
 /**
  * Loads the active session into the AI tab's thread and saves what is said in
  * it. A chat started with no session becomes one, named after its first
@@ -50,7 +59,7 @@ export const createSessionHistoryAdapter = (getBookHash: () => string): ThreadHi
     const store = useAIChatStore.getState();
     const conversationId =
       store.activeConversationId ??
-      (await store.createConversation(getBookHash(), content, { keepThread: true }));
+      (await store.createConversation(getBookHash(), sessionTitle(content), { keepThread: true }));
     const usage = msg.metadata?.custom?.['usage'] as AITokenUsage | undefined;
     await useAIChatStore.getState().addMessage({
       conversationId,

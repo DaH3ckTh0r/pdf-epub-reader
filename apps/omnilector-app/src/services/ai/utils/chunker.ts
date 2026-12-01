@@ -49,7 +49,7 @@ export function chunkSection(
   bookHash: string,
   cumulativeSizeBeforeSection: number, // total chars in all sections before this one
   options?: Partial<ChunkingOptions>,
-): TextChunk[] {
+): Omit<TextChunk, 'chapterIndex'>[] {
   const opts = { ...DEFAULT_OPTIONS, ...options };
   const text = extractTextFromDocument(doc);
 
@@ -68,7 +68,7 @@ export function chunkSection(
       : [];
   }
 
-  const chunks: TextChunk[] = [];
+  const chunks: Omit<TextChunk, 'chapterIndex'>[] = [];
   let position = 0;
   let chunkIndex = 0;
 

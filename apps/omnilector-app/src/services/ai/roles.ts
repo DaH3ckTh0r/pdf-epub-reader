@@ -1,6 +1,8 @@
+import { create } from 'zustand';
 import { stubTranslation as _ } from '@/utils/misc';
 
-export type AssistantRoleId = 'companion' | 'teacher' | 'socratic' | 'professor' | 'coach';
+/** A role's file name in the roles folder, without `.md`. */
+export type AssistantRoleId = string;
 
 export interface AssistantRole {
   id: AssistantRoleId;
@@ -75,5 +77,21 @@ export const ASSISTANT_ROLES: AssistantRole[] = [
   },
 ];
 
-export const getAssistantRole = (id: AssistantRoleId | undefined): AssistantRole =>
-  ASSISTANT_ROLES.find((r) => r.id === id) ?? ASSISTANT_ROLES[0]!;
+/**
+ * The roles on offer: the built-in ones until the roles folder is loaded
+ * (roleFiles.ts), then the ones defined there.
+ */
+export const useAssistantRoles = create<{ roles: AssistantRole[] }>(() => ({
+  roles: ASSISTANT_ROLES,
+}));
+
+// A role that no longer exists (its file was deleted) falls back to the default.
+export const getAssistantRole = (id: AssistantRoleId | undefined): AssistantRole => {
+  const { roles } = useAssistantRoles.getState();
+  return (
+    roles.find((r) => r.id === id) ??
+    roles.find((r) => r.id === DEFAULT_ASSISTANT_ROLE) ??
+    roles[0] ??
+    ASSISTANT_ROLES[0]!
+  );
+};

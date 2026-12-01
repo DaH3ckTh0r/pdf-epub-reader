@@ -75,6 +75,21 @@ describe('session history adapter', () => {
     expect(useAIChatStore.getState().threadKey).toBe(0);
   });
 
+  it('names a session started from quoted book text after the question, not the quote markup', async () => {
+    const adapter = createSessionHistoryAdapter(() => 'book-1');
+
+    await adapter.append(
+      item(
+        'user',
+        '> It was the best of times,\n> it was the worst of times.\n\nWhy the contrast?',
+      ),
+    );
+
+    expect(h.conversations[0]!.title).toBe('Why the contrast?');
+    // the saved message keeps the quote
+    expect(h.messages[0]!.content).toContain('> It was the best of times,');
+  });
+
   it('adds to the session being resumed and loads its messages', async () => {
     h.conversations = [{ id: 'c1', bookHash: 'book1', title: 'Old', createdAt: 0, updatedAt: 0 }];
     h.messages = [

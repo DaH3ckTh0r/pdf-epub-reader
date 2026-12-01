@@ -1,6 +1,13 @@
 import { create } from 'zustand';
 import { BookNote } from '@/types/book';
 import { TextSelection } from '@/utils/sel';
+import type { CitationSource } from '@/utils/citation';
+
+/** Book text to discuss, and where in the book it is, for its reference. */
+export interface AIQuote {
+  text: string;
+  source: CitationSource;
+}
 
 export type NotebookTab = 'notes' | 'ai' | 'dictionary';
 
@@ -17,6 +24,9 @@ interface NotebookState {
   notebookNewHighlightIds: string[];
   notebookEditAnnotation: BookNote | null;
   notebookAnnotationDrafts: { [key: string]: string };
+  // Selected book text waiting in the AI tab's composer ("Discuss with AI").
+  aiQuote: AIQuote | null;
+  setAiQuote: (quote: AIQuote | null) => void;
   getIsNotebookVisible: () => boolean;
   toggleNotebook: () => void;
   toggleNotebookPin: () => void;
@@ -41,6 +51,8 @@ export const useNotebookStore = create<NotebookState>((set, get) => ({
   notebookNewHighlightIds: [],
   notebookEditAnnotation: null,
   notebookAnnotationDrafts: {},
+  aiQuote: null,
+  setAiQuote: (quote: AIQuote | null) => set({ aiQuote: quote }),
   getIsNotebookVisible: () => get().isNotebookVisible,
   getNotebookWidth: () => get().notebookWidth,
   setNotebookWidth: (width: string) => set({ notebookWidth: width }),

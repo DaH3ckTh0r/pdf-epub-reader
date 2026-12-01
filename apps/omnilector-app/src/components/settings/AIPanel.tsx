@@ -5,7 +5,9 @@ import { PiCheckCircle, PiWarningCircle, PiArrowsClockwise, PiSpinner } from 're
 import { useTranslation } from '@/hooks/useTranslation';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useEnv } from '@/context/EnvContext';
+import McpConfigEditor from './McpConfigEditor';
 import { getAIProvider } from '@/services/ai/providers';
+import { fetchLMStudioModels } from '@/services/ai/providers/LMStudioProvider';
 import {
   fetchOpenRouterModels,
   type OpenRouterModelInfo,
@@ -41,6 +43,16 @@ const AIPanel: React.FC = () => {
     (aiSettings.reedy?.runtime ?? 'mvp') === 'agent',
   );
   const [provider, setProvider] = useState<AIProviderName>(aiSettings.provider);
+  const [lmstudioUrl, setLmstudioUrl] = useState(
+    aiSettings.lmstudioBaseUrl ?? DEFAULT_AI_SETTINGS.lmstudioBaseUrl ?? '',
+  );
+  const [lmstudioModel, setLmstudioModel] = useState(aiSettings.lmstudioModel ?? '');
+  const [lmstudioEmbeddingModel, setLmstudioEmbeddingModel] = useState(
+    aiSettings.lmstudioEmbeddingModel ?? '',
+  );
+  // null = LM Studio not reachable
+  const [lmstudioModels, setLmstudioModels] = useState<string[] | null>([]);
+  const [lmstudioFetching, setLmstudioFetching] = useState(false);
   const [ollamaUrl, setOllamaUrl] = useState(aiSettings.ollamaBaseUrl);
   const [ollamaModel, setOllamaModel] = useState(aiSettings.ollamaModel);
   const [ollamaEmbeddingModel, setOllamaEmbeddingModel] = useState(aiSettings.ollamaEmbeddingModel);
@@ -94,6 +106,43 @@ const AIPanel: React.FC = () => {
     },
     [envConfig, setSettings, saveSettings],
   );
+
+  const fetchLmstudioModelList = useCallback(async () => {
+    if (!enabled || !lmstudioUrl) return;
+    setLmstudioFetching(true);
+    setLmstudioModels(await fetchLMStudioModels({ ...aiSettings, lmstudioBaseUrl: lmstudioUrl }));
+    setLmstudioFetching(false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [enabled, lmstudioUrl]);
+
+  useEffect(() => {
+    if (provider === 'lmstudio' && enabled) fetchLmstudioModelList();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [provider, enabled, lmstudioUrl]);
+
+  useEffect(() => {
+    if (!isMounted.current) return;
+    if (lmstudioUrl !== (aiSettings.lmstudioBaseUrl ?? '')) {
+      saveAiSetting('lmstudioBaseUrl', lmstudioUrl);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lmstudioUrl]);
+
+  useEffect(() => {
+    if (!isMounted.current) return;
+    if (lmstudioModel !== (aiSettings.lmstudioModel ?? '')) {
+      saveAiSetting('lmstudioModel', lmstudioModel);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lmstudioModel]);
+
+  useEffect(() => {
+    if (!isMounted.current) return;
+    if (lmstudioEmbeddingModel !== (aiSettings.lmstudioEmbeddingModel ?? '')) {
+      saveAiSetting('lmstudioEmbeddingModel', lmstudioEmbeddingModel);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [lmstudioEmbeddingModel]);
 
   const fetchOllamaModels = useCallback(async () => {
     if (!ollamaUrl || !enabled) return;
@@ -150,7 +199,8 @@ const AIPanel: React.FC = () => {
   }, [enabled, openrouterUrl, openrouterKey, openrouterModel]);
 
   useEffect(() => {
-    if (provider === 'openrouter' && enabled && openrouterUrl) {
+    // LM Studio uses these settings as its OpenRouter fallback
+    if ((provider === 'openrouter' || provider === 'lmstudio') && enabled && openrouterUrl) {
       fetchOpenrouterModelList();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -267,6 +317,9 @@ const AIPanel: React.FC = () => {
       const testSettings: AISettings = {
         ...aiSettings,
         provider,
+        lmstudioBaseUrl: lmstudioUrl,
+        lmstudioModel,
+        lmstudioEmbeddingModel,
         ollamaBaseUrl: ollamaUrl,
         ollamaModel,
         ollamaEmbeddingModel,
@@ -287,7 +340,9 @@ const AIPanel: React.FC = () => {
         setErrorMessage(
           provider === 'ollama'
             ? _("Couldn't connect to Ollama. Is it running?")
-            : _('Invalid API key or connection failed'),
+            : provider === 'lmstudio'
+              ? _("Couldn't connect to LM Studio. Is its server running?")
+              : _('Invalid API key or connection failed'),
         );
       }
     } catch (error) {
@@ -309,6 +364,16 @@ const AIPanel: React.FC = () => {
       </BoxedList>
 
       <BoxedList title={_('Provider')} className={disabledSection}>
+        <SettingsRow label={_('LM Studio (Local)')} asLabel>
+          <input
+            type='radio'
+            name='ai-provider'
+            className='radio'
+            checked={provider === 'lmstudio'}
+            onChange={() => setProvider('lmstudio')}
+            disabled={!enabled}
+          />
+        </SettingsRow>
         <SettingsRow label={_('Ollama (Local)')} asLabel>
           <input
             type='radio'
@@ -340,6 +405,80 @@ const AIPanel: React.FC = () => {
           />
         </SettingsRow>
       </BoxedList>
+
+      {provider === 'lmstudio' && (
+        <BoxedList
+          title={_('LM Studio Configuration')}
+          description={_(
+            'Uses the models loaded in LM Studio. If LM Studio is not running, the OpenRouter settings below are used instead.',
+          )}
+          className={disabledSection}
+        >
+          <div className='flex flex-col gap-2 py-3 pe-4'>
+            <div className='flex w-full items-center justify-between'>
+              <SettingLabel>{_('Server URL')}</SettingLabel>
+              <button
+                className='hover:bg-base-200 inline-flex h-7 w-7 items-center justify-center rounded-md transition-colors duration-150'
+                onClick={fetchLmstudioModelList}
+                disabled={!enabled || lmstudioFetching}
+                title={_('Refresh Models')}
+                aria-label={_('Refresh Models')}
+              >
+                {lmstudioFetching ? (
+                  <PiSpinner className='size-4 animate-spin' />
+                ) : (
+                  <PiArrowsClockwise className='size-4' />
+                )}
+              </button>
+            </div>
+            <input
+              type='text'
+              className='input input-sm eink-bordered w-full'
+              value={lmstudioUrl}
+              onChange={(e) => setLmstudioUrl(e.target.value)}
+              placeholder='http://127.0.0.1:1234/v1'
+              disabled={!enabled}
+            />
+            {lmstudioModels === null && !lmstudioFetching && (
+              <span className='text-warning text-xs'>
+                {_("LM Studio isn't reachable. OpenRouter is used while it's down.")}
+              </span>
+            )}
+          </div>
+          {[
+            {
+              label: _('AI Model'),
+              value: lmstudioModel,
+              set: setLmstudioModel,
+              models: lmstudioModels?.filter((id) => !isLikelyEmbeddingModel(id)),
+            },
+            {
+              label: _('Embedding Model'),
+              value: lmstudioEmbeddingModel,
+              set: setLmstudioEmbeddingModel,
+              models: lmstudioModels?.filter(isLikelyEmbeddingModel),
+            },
+          ].map(({ label, value, set, models }) => (
+            <div key={label} className='flex flex-col gap-2 py-3 pe-4'>
+              <SettingLabel>{label}</SettingLabel>
+              <select
+                className='select select-sm bg-base-100 text-base-content eink-bordered w-full'
+                value={value}
+                onChange={(e) => set(e.target.value)}
+                disabled={!enabled}
+              >
+                <option value=''>{_('Automatic')}</option>
+                {value && !models?.includes(value) && <option value={value}>{value}</option>}
+                {models?.map((model) => (
+                  <option key={model} value={model}>
+                    {model}
+                  </option>
+                ))}
+              </select>
+            </div>
+          ))}
+        </BoxedList>
+      )}
 
       {provider === 'ollama' && (
         <BoxedList title={_('Ollama Configuration')} className={disabledSection}>
@@ -556,12 +695,22 @@ const AIPanel: React.FC = () => {
         </BoxedList>
       )}
 
-      {provider === 'openrouter' && (
+      {(provider === 'openrouter' || provider === 'lmstudio') && (
         <BoxedList
-          title={_('OpenAI Compatible Configuration')}
-          description={_(
-            'Bring your own API key for OpenAI or any OpenAI-compatible endpoint. Also works with Together / Groq / vLLM / OpenRouter and other OpenAI-compatible services. The model list is fetched live from the endpoint you configure.',
-          )}
+          title={
+            provider === 'lmstudio'
+              ? _('OpenRouter Fallback')
+              : _('OpenAI Compatible Configuration')
+          }
+          description={
+            provider === 'lmstudio'
+              ? _(
+                  'Used only when LM Studio is not running. Leave the API key empty to never fall back.',
+                )
+              : _(
+                  'Bring your own API key for OpenAI or any OpenAI-compatible endpoint. Also works with Together / Groq / vLLM / OpenRouter and other OpenAI-compatible services. The model list is fetched live from the endpoint you configure.',
+                )
+          }
           className={disabledSection}
         >
           {/* API key */}
@@ -798,6 +947,18 @@ const AIPanel: React.FC = () => {
           </button>
         </div>
       </BoxedList>
+
+      {appService && isTauriAppPlatform() && (
+        <BoxedList
+          title={_('MCP Servers')}
+          className={disabledSection}
+          description={_(
+            'Tools from MCP servers listed in mcp.json, such as Hugging Face or Comfy Cloud. The assistant asks before running a tool that changes anything.',
+          )}
+        >
+          <McpConfigEditor appService={appService} disabled={!enabled} />
+        </BoxedList>
+      )}
 
       <BoxedList title={_('Connection')} className={disabledSection}>
         <div className='flex min-h-14 items-center justify-between gap-3 pe-4'>

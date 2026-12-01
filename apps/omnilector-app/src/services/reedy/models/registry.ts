@@ -119,6 +119,8 @@ function adaptChatModel(languageModel: import('ai').LanguageModel, id: string): 
 
 function chatModelIdFor(settings: AISettings): string {
   switch (settings.provider) {
+    case 'lmstudio':
+      return settings.lmstudioModel || '';
     case 'ollama':
       return settings.ollamaModel || 'llama3.2';
     case 'anthropic':

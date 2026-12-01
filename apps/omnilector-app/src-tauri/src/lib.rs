@@ -56,6 +56,8 @@ mod linux_single_instance;
 mod localsend;
 #[cfg(target_os = "macos")]
 mod macos;
+#[cfg(desktop)]
+mod mcp_stdio;
 mod media_proxy;
 mod mobi_parser;
 #[cfg(desktop)]
@@ -694,6 +696,12 @@ pub fn run() {
             ollama_server::start_ollama_server,
             #[cfg(desktop)]
             ollama_server::stop_ollama_server,
+            #[cfg(desktop)]
+            mcp_stdio::mcp_stdio_start,
+            #[cfg(desktop)]
+            mcp_stdio::mcp_stdio_send,
+            #[cfg(desktop)]
+            mcp_stdio::mcp_stdio_stop,
         ])
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_persisted_scope::init())
@@ -802,6 +810,8 @@ pub fn run() {
             app.manage(localsend::LocalSendState::default());
             #[cfg(desktop)]
             app.manage(ollama_server::OllamaServerState::default());
+            #[cfg(desktop)]
+            app.manage(mcp_stdio::McpStdioState::default());
 
             #[cfg(desktop)]
             {
@@ -1083,6 +1093,8 @@ pub fn run() {
                 #[cfg(desktop)]
                 if let tauri::RunEvent::Exit = event {
                     app_handle.state::<ollama_server::OllamaServerState>().stop();
+                    // So do local MCP servers.
+                    app_handle.state::<mcp_stdio::McpStdioState>().stop_all();
                 }
                 #[cfg(target_os = "macos")]
                 match event {

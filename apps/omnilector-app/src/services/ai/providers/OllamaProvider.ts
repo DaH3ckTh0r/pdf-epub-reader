@@ -39,7 +39,11 @@ export class OllamaProvider implements AIProvider {
   }
 
   getEmbeddingModel(): EmbeddingModel {
-    return this.ollama.embeddingModel(this.settings.ollamaEmbeddingModel || 'nomic-embed-text');
+    return this.ollama.embeddingModel(this.getEmbeddingModelId());
+  }
+
+  getEmbeddingModelId(): string {
+    return this.settings.ollamaEmbeddingModel || 'nomic-embed-text';
   }
 
   async isAvailable(): Promise<boolean> {

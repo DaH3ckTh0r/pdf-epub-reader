@@ -3,14 +3,18 @@ import React, { useEffect, useState } from 'react';
 import { useEnv } from '@/context/EnvContext';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useTranslation } from '@/hooks/useTranslation';
-import { ANTHROPIC_MODELS, DEFAULT_AI_SETTINGS } from '@/services/ai/constants';
+import { ANTHROPIC_MODELS, DEFAULT_AI_SETTINGS, getLMStudioBaseUrl } from '@/services/ai/constants';
 import { isLikelyEmbeddingModel } from '@/services/ai/embeddingSource';
 import { fetchOpenRouterModels } from '@/services/ai/providers/OpenRouterProvider';
 import { getAIFetch } from '@/services/ai/utils/httpFetch';
 import type { AIProviderName, AISettings } from '@/services/ai/types';
 
 // The setting that holds each provider's chat model.
-const MODEL_KEY: Record<AIProviderName, 'ollamaModel' | 'anthropicModel' | 'openrouterModel'> = {
+const MODEL_KEY: Record<
+  AIProviderName,
+  'lmstudioModel' | 'ollamaModel' | 'anthropicModel' | 'openrouterModel'
+> = {
+  lmstudio: 'lmstudioModel',
   ollama: 'ollamaModel',
   anthropic: 'anthropicModel',
   openrouter: 'openrouterModel',
@@ -22,12 +26,16 @@ const loadModels = async (ai: AISettings, signal: AbortSignal): Promise<ModelOpt
   switch (ai.provider) {
     case 'anthropic':
       return ANTHROPIC_MODELS.map((m) => ({ id: m.id, label: m.label }));
+    case 'lmstudio':
     case 'openrouter': {
-      const models = await fetchOpenRouterModels(
-        ai.openrouterBaseUrl ?? '',
-        ai.openrouterApiKey ?? '',
-        signal,
-      );
+      const models =
+        ai.provider === 'lmstudio'
+          ? await fetchOpenRouterModels(getLMStudioBaseUrl(ai), '', signal)
+          : await fetchOpenRouterModels(
+              ai.openrouterBaseUrl ?? '',
+              ai.openrouterApiKey ?? '',
+              signal,
+            );
       return models
         .filter((m) => !isLikelyEmbeddingModel(m.id))
         .map((m) => ({ id: m.id, label: m.name || m.id }));
@@ -65,12 +73,23 @@ const ModelPicker: React.FC = () => {
     return () => controller.abort();
     // Reload when the provider or its endpoint changes, not on every save.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ai.provider, ai.openrouterBaseUrl, ai.openrouterApiKey, ai.ollamaBaseUrl]);
+  }, [
+    ai.provider,
+    ai.openrouterBaseUrl,
+    ai.openrouterApiKey,
+    ai.ollamaBaseUrl,
+    ai.lmstudioBaseUrl,
+  ]);
 
-  const options =
+  const listed =
     current && !models.some((m) => m.id === current)
       ? [{ id: current, label: current }, ...models]
       : models;
+  // LM Studio's empty model means "Automatic": the first chat model it lists.
+  const options =
+    ai.provider === 'lmstudio' && listed.length > 0
+      ? [{ id: '', label: _('Automatic') }, ...listed]
+      : listed;
   if (options.length === 0) return null;
 
   const handleChange = async (model: string) => {

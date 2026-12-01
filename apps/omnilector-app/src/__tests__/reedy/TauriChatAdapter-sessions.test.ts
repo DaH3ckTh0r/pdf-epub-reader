@@ -12,6 +12,7 @@ vi.mock('ai', async (importOriginal) => ({
 }));
 vi.mock('@/services/ai/providers', () => ({
   getAIProvider: () => ({ getModel: () => ({ __mock: 'language-model' }) }),
+  resolveAIProvider: async () => ({ getModel: () => ({ __mock: 'language-model' }) }),
 }));
 
 const { createTauriAdapter } = await import('@/services/ai/adapters/TauriChatAdapter');

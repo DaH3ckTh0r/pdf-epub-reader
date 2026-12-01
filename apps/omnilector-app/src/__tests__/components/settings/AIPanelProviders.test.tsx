@@ -8,8 +8,12 @@ const h = vi.hoisted(() => ({
   saveSettings: vi.fn(async () => {}),
 }));
 
-vi.mock('@/hooks/useTranslation', () => ({ useTranslation: () => (key: string) => key }));
-vi.mock('@/context/EnvContext', () => ({ useEnv: () => ({ envConfig: {}, appService: {} }) }));
+vi.mock('@/hooks/useTranslation', () => ({
+  useTranslation: () => (key: string, vars?: Record<string, string>) =>
+    key.replace(/\{\{(\w+)\}\}/g, (_, k) => vars?.[k] ?? ''),
+}));
+const appService = vi.hoisted(() => ({ isDesktopApp: true }));
+vi.mock('@/context/EnvContext', () => ({ useEnv: () => ({ envConfig: {}, appService }) }));
 vi.mock('@/store/settingsStore', () => ({
   useSettingsStore: () => ({
     settings: h.settings,
@@ -19,7 +23,17 @@ vi.mock('@/store/settingsStore', () => ({
 }));
 vi.mock('@/services/environment', () => ({ isTauriAppPlatform: () => true }));
 vi.mock('@/services/reedy/instrumentation', () => ({ exportReedyMetricsBundle: vi.fn() }));
-vi.mock('@/services/ai/providers/OpenRouterProvider', () => ({
+const mcp = vi.hoisted(() => ({
+  text: '{\n  "mcpServers": {}\n}\n',
+  saveMcpConfig: vi.fn(async (..._args: unknown[]) => {}),
+}));
+vi.mock('@/services/ai/mcp/mcpConfig', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/services/ai/mcp/mcpConfig')>()),
+  readMcpConfig: vi.fn(async () => mcp.text),
+  saveMcpConfig: mcp.saveMcpConfig,
+}));
+vi.mock('@/services/ai/providers/OpenRouterProvider', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/services/ai/providers/OpenRouterProvider')>()),
   fetchOpenRouterModels: vi.fn(async () => []),
 }));
 
@@ -87,6 +101,38 @@ describe('AIPanel providers', () => {
     );
   });
 
+  it('defaults to LM Studio, with OpenRouter below as its fallback', async () => {
+    vi.mocked(fetchOpenRouterModels).mockImplementation(async (baseUrl) =>
+      baseUrl === 'http://127.0.0.1:1234/v1'
+        ? [{ id: 'microsoft/phi-4' }, { id: 'text-embedding-nomic-embed-text-v1.5' }]
+        : [],
+    );
+    renderPanel();
+
+    expect(screen.getByText('LM Studio Configuration')).toBeTruthy();
+    expect(screen.getByText('OpenRouter Fallback')).toBeTruthy();
+    expect(screen.getByDisplayValue('https://openrouter.ai/api/v1')).toBeTruthy();
+    // chat and embedding pickers each list their kind of model, after "Automatic"
+    await waitFor(() => expect(screen.getAllByText('microsoft/phi-4')).toHaveLength(1));
+    const [chat, embedding] = screen
+      .getAllByDisplayValue('Automatic')
+      .map((el) => [...el.querySelectorAll('option')].map((o) => o.value));
+    expect(chat).toEqual(['', 'microsoft/phi-4']);
+    expect(embedding).toEqual(['', 'text-embedding-nomic-embed-text-v1.5']);
+  });
+
+  it("says when LM Studio isn't reachable", async () => {
+    vi.mocked(fetchOpenRouterModels).mockImplementation(async (baseUrl) => {
+      if (baseUrl === 'http://127.0.0.1:1234/v1') throw new Error('offline');
+      return [];
+    });
+    renderPanel();
+
+    expect(
+      await screen.findByText("LM Studio isn't reachable. OpenRouter is used while it's down."),
+    ).toBeTruthy();
+  });
+
   it('fills in the LM Studio endpoint from its preset', () => {
     renderPanel({ provider: 'openrouter' });
 
@@ -150,5 +196,35 @@ describe('AIPanel providers', () => {
     renderPanel({ provider: 'anthropic', ollamaBaseUrl: 'http://localhost:11434' });
 
     expect(screen.getByTestId('ollama-server')).toBeTruthy();
+  });
+
+  // mcp.json is edited in the app: the system file manager can't open it
+  // everywhere (on Linux, revealing a file crashes the opener plugin).
+  it('edits mcp.json in the app and saves it', async () => {
+    renderPanel();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit mcp.json' }));
+    const editor = (await screen.findByLabelText('mcp.json')) as HTMLTextAreaElement;
+    expect(editor.value).toBe(mcp.text);
+
+    const next = '{ "mcpServers": { "huggingface": { "url": "https://huggingface.co/mcp" } } }';
+    fireEvent.change(editor, { target: { value: next } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(mcp.saveMcpConfig).toHaveBeenCalledWith(appService, next));
+    expect(await screen.findByText('Saved. Servers on: huggingface')).toBeTruthy();
+    expect(screen.queryByLabelText('mcp.json')).toBeNull();
+  });
+
+  it('does not save mcp.json that is not valid', async () => {
+    renderPanel();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Edit mcp.json' }));
+    fireEvent.change(await screen.findByLabelText('mcp.json'), { target: { value: '{ "mcp' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByRole('alert')).toBeTruthy();
+    expect(mcp.saveMcpConfig).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('mcp.json')).toBeTruthy();
   });
 });

@@ -18,7 +18,7 @@ describe('annotationToolbar helpers', () => {
     expect(ALL_ANNOTATION_TOOL_TYPES).toEqual(annotationToolButtons.map((b) => b.type));
   });
 
-  test('default toolbar is the eight non-share tools in canonical order', () => {
+  test('default toolbar is the nine non-share tools in canonical order', () => {
     expect(DEFAULT_ANNOTATION_TOOLBAR_ITEMS).toEqual([
       'copy',
       'highlight',
@@ -28,6 +28,7 @@ describe('annotationToolbar helpers', () => {
       'translate',
       'tts',
       'proofread',
+      'askai',
     ]);
     expect(DEFAULT_ANNOTATION_TOOLBAR_ITEMS).not.toContain('share');
   });
@@ -40,6 +41,16 @@ describe('annotationToolbar helpers', () => {
     expect(getToolbarToolTypes([...DEFAULT_ANNOTATION_TOOLBAR_ITEMS, 'copylink'], true)).toContain(
       'copylink',
     );
+  });
+
+  test('a toolbar saved with the previous default gains Discuss with AI; customized ones are kept', () => {
+    const previousDefault = DEFAULT_ANNOTATION_TOOLBAR_ITEMS.filter((t) => t !== 'askai');
+    expect(getToolbarToolTypes(previousDefault, true)).toEqual(DEFAULT_ANNOTATION_TOOLBAR_ITEMS);
+    expect(getAvailableToolTypes(previousDefault, true)).not.toContain('askai');
+
+    const customized = previousDefault.filter((t) => t !== 'proofread');
+    expect(getToolbarToolTypes(customized, true)).toEqual(customized);
+    expect(getAvailableToolTypes(customized, true)).toContain('askai');
   });
 
   test('getToolbarToolTypes preserves order and falls back to default when undefined', () => {
@@ -68,6 +79,7 @@ describe('annotationToolbar helpers', () => {
       'translate',
       'tts',
       'proofread',
+      'askai',
       'share',
       'quotecard',
     ]);

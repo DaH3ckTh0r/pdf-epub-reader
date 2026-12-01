@@ -13,6 +13,7 @@ import { useBookDataStore } from '@/store/bookDataStore';
 import { useReaderStore } from '@/store/readerStore';
 import { useBookProgress } from '@/store/readerProgressStore';
 import { useAIChatStore } from '@/store/aiChatStore';
+import { useNotebookStore } from '@/store/notebookStore';
 import { aiLogger, createTauriAdapter } from '@/services/ai';
 import {
   LegacyIdbBackend,
@@ -35,7 +36,11 @@ import { Loader2Icon, BookOpenIcon } from 'lucide-react';
 import { Thread } from '@/components/assistant/Thread';
 import ModelPicker from './ModelPicker';
 import RolePicker from './RolePicker';
+import CitationStylePicker from './CitationStylePicker';
+import { formatCitation } from '@/utils/citation';
 import SessionBar from './SessionBar';
+import McpApprovalCard from './McpApprovalCard';
+import { connectConfiguredMcp } from '@/services/ai/mcp';
 import { createSessionHistoryAdapter } from './sessionHistory';
 
 interface AIAssistantProps {
@@ -49,6 +54,7 @@ const AIAssistantChat = ({
   bookTitle,
   authorName,
   currentPage,
+  currentSection,
   backend,
   sourceStore,
   currentTurnId,
@@ -61,6 +67,7 @@ const AIAssistantChat = ({
   bookTitle: string;
   authorName: string;
   currentPage: number;
+  currentSection?: number;
   backend: RetrievalBackend;
   sourceStore: ReedySourceStore;
   currentTurnId: string | null;
@@ -69,6 +76,12 @@ const AIAssistantChat = ({
   onResetIndex: () => void;
 }) => {
   const { activeConversationId, isLoadingHistory, threadKey } = useAIChatStore();
+  const { appService } = useEnv();
+  // MCP servers from mcp.json, connected for each answer.
+  const connectMcp = appService
+    ? (onImage: (image: { mediaType: string; base64: string }) => void) =>
+        connectConfiguredMcp(appService, onImage)
+    : undefined;
 
   // use a ref to keep up-to-date options without triggering re-renders of the runtime
   const optionsRef = useRef({
@@ -77,9 +90,11 @@ const AIAssistantChat = ({
     bookTitle,
     authorName,
     currentPage,
+    currentSection,
     backend,
     sourceStore,
     onTurnStart: setCurrentTurnId,
+    connectMcp,
   });
 
   // update ref on every render with latest values
@@ -90,9 +105,11 @@ const AIAssistantChat = ({
       bookTitle,
       authorName,
       currentPage,
+      currentSection,
       backend,
       sourceStore,
       onTurnStart: setCurrentTurnId,
+      connectMcp,
     };
   });
 
@@ -192,6 +209,10 @@ const ThreadWrapper = ({
     currentTurnId ? sourceStore.get(currentTurnId) : [],
   );
   const { setActiveConversation } = useAIChatStore();
+  // Text sent here from the reader's selection toolbar ("Discuss with AI").
+  const aiQuote = useNotebookStore((s) => s.aiQuote);
+  const setAiQuote = useNotebookStore((s) => s.setAiQuote);
+  const citationStyle = useSettingsStore((s) => s.settings?.aiSettings?.citationStyle);
 
   // Subscribe to the active turn's slot in the source store. Replaces the
   // pre-Reedy 500ms poll over a module-global lastSources (per plan §M1.7).
@@ -219,8 +240,13 @@ const ThreadWrapper = ({
       onResetIndex={onResetIndex}
       isLoadingHistory={isLoadingHistory}
       hasActiveConversation={hasActiveConversation}
+      quote={aiQuote?.text}
+      quoteReference={aiQuote ? formatCitation(citationStyle ?? 'APA', aiQuote.source) : undefined}
+      quoteControls={aiQuote ? <CitationStylePicker /> : undefined}
+      onClearQuote={() => setAiQuote(null)}
       footer={
         <>
+          <McpApprovalCard />
           <SessionBar bookHash={bookHash} />
           <div className='flex w-full items-center'>
             <RolePicker />
@@ -279,6 +305,9 @@ const LegacyAIAssistant = ({ bookKey }: AIAssistantProps) => {
   const bookTitle = bookData?.book?.title || 'Unknown';
   const authorName = bookData?.book?.author || '';
   const currentPage = progress?.pageinfo?.current ?? 0;
+  // The section open in the reader (a PDF page, an EPUB chapter file): its
+  // passages go with every question.
+  const currentSection = progress?.section?.current;
   const aiSettings = settings?.aiSettings;
 
   // Per-instance source store, plus the active backend chosen via the same
@@ -387,7 +416,10 @@ const LegacyAIAssistant = ({ bookKey }: AIAssistantProps) => {
           <p className='text-foreground mb-1 text-sm font-medium'>{_('Indexing book...')}</p>
           <p className='text-muted-foreground text-xs'>
             {indexProgress?.phase === 'embedding'
-              ? `${indexProgress.current} / ${indexProgress.total} chunks`
+              ? _('Chapter {{current}} of {{total}}', {
+                  current: Math.min(indexProgress.current + 1, indexProgress.total),
+                  total: indexProgress.total,
+                })
               : _('Preparing...')}
           </p>
         </div>
@@ -410,6 +442,7 @@ const LegacyAIAssistant = ({ bookKey }: AIAssistantProps) => {
       bookTitle={bookTitle}
       authorName={authorName}
       currentPage={currentPage}
+      currentSection={currentSection}
       backend={backend}
       sourceStore={sourceStore}
       currentTurnId={currentTurnId}

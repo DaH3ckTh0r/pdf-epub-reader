@@ -1,10 +1,13 @@
-import React, { useRef } from 'react';
-import { PiCaretDown, PiNotePencil } from 'react-icons/pi';
+import React, { useRef, useState } from 'react';
+import { PiCaretDown, PiFilePdf, PiNotePencil } from 'react-icons/pi';
 import TextEditor, { TextEditorRef } from '@/components/TextEditor';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useNotebookDocumentStore } from '@/store/notebookDocumentStore';
 import { BookNote } from '@/types/book';
+import { useBookDataStore } from '@/store/bookDataStore';
+import { printMarkdown } from '@/utils/printDocument';
 import { flushNotebookDocument } from '../../hooks/useNotebookDocumentCoordinator';
+import { parseNoteMarkdown } from '../../utils/noteMarkdown';
 
 interface NotebookEditorProps {
   bookKey: string;
@@ -27,6 +30,18 @@ const NotebookEditor: React.FC<NotebookEditorProps> = ({
   const chooseRecovery = useNotebookDocumentStore((state) => state.chooseRecovery);
   const editorRef = useRef<TextEditorRef>(null);
   const composingRef = useRef(false);
+  // The notes are Markdown with LaTeX math ($…$, $$…$$); Preview typesets
+  // them with KaTeX, the same renderer as annotation notes.
+  const [previewing, setPreviewing] = useState(false);
+  const bookTitle = useBookDataStore((s) => s.getBookData(bookKey)?.book?.title);
+
+  // Saves the notes, then lays them out for "Save as PDF" in the print dialog,
+  // with their math and Mermaid diagrams drawn.
+  const handleCompilePdf = async () => {
+    if (!session?.content.trim()) return;
+    await flushNotebookDocument(bookKey);
+    await printMarkdown(session.content, `${bookTitle || _('Untitled')} - ${_('Notes')}`);
+  };
 
   if (!session) return null;
 
@@ -102,29 +117,41 @@ const NotebookEditor: React.FC<NotebookEditorProps> = ({
         </section>
       )}
       <div className='eink-bordered bg-base-100 min-h-0 flex-1 rounded-lg border p-3'>
-        <TextEditor
-          ref={editorRef}
-          value={session.content}
-          onChange={(value) => {
-            if (!composingRef.current) applyContent(value);
-          }}
-          onSave={() => void flushNotebookDocument(bookKey)}
-          onBlur={() => void flushNotebookDocument(bookKey)}
-          onSelect={(start, end) => setSelection(bookHash, start, end)}
-          onCompositionStart={() => {
-            composingRef.current = true;
-          }}
-          onCompositionEnd={(value) => {
-            composingRef.current = false;
-            applyContent(value);
-          }}
-          placeholder={_('Start writing about this book…')}
-          ariaLabel={_('Notes')}
-          className='h-full min-h-0 select-text overflow-y-auto text-start'
-          spellCheck
-          autoResize={false}
-          holdsReadAloud={false}
-        />
+        {previewing ? (
+          <div
+            data-testid='notebook-preview'
+            className='prose prose-sm dark:prose-invert h-full max-w-none select-text overflow-y-auto break-words text-start'
+            {...(session.content.trim()
+              ? { dangerouslySetInnerHTML: { __html: parseNoteMarkdown(session.content) } }
+              : {
+                  children: <p className='text-base-content/50'>{_('Nothing to preview yet.')}</p>,
+                })}
+          />
+        ) : (
+          <TextEditor
+            ref={editorRef}
+            value={session.content}
+            onChange={(value) => {
+              if (!composingRef.current) applyContent(value);
+            }}
+            onSave={() => void flushNotebookDocument(bookKey)}
+            onBlur={() => void flushNotebookDocument(bookKey)}
+            onSelect={(start, end) => setSelection(bookHash, start, end)}
+            onCompositionStart={() => {
+              composingRef.current = true;
+            }}
+            onCompositionEnd={(value) => {
+              composingRef.current = false;
+              applyContent(value);
+            }}
+            placeholder={_('Start writing about this book…')}
+            ariaLabel={_('Notes')}
+            className='h-full min-h-0 select-text overflow-y-auto text-start'
+            spellCheck
+            autoResize={false}
+            holdsReadAloud={false}
+          />
+        )}
       </div>
       <div className='flex min-h-8 flex-wrap items-center gap-2 text-xs'>
         <button
@@ -134,6 +161,35 @@ const NotebookEditor: React.FC<NotebookEditorProps> = ({
         >
           <PiNotePencil size={16} />
           {_('All notes')}
+        </button>
+        <div className='join' role='group' aria-label={_('Notes view')}>
+          {[
+            { label: _('Edit'), on: !previewing },
+            { label: _('Preview'), on: previewing },
+          ].map(({ label, on }) => (
+            <button
+              key={label}
+              type='button'
+              aria-pressed={on}
+              onClick={() => setPreviewing(label === _('Preview'))}
+              className={`join-item eink-bordered btn h-8 min-h-8 px-2 text-xs font-normal max-sm:h-11 max-sm:min-h-11 ${
+                on ? 'btn-contrast' : 'btn-ghost'
+              }`}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <button
+          type='button'
+          aria-label={_('Compile to PDF')}
+          title={_('Compile to PDF')}
+          disabled={!session.content.trim()}
+          onClick={() => void handleCompilePdf()}
+          className='eink-bordered btn btn-ghost h-8 min-h-8 gap-1 px-2 text-xs font-normal max-sm:h-11 max-sm:min-h-11'
+        >
+          <PiFilePdf size={16} />
+          PDF
         </button>
         <span className='text-error flex-1'>
           {session.error === 'size-limit'

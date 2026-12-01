@@ -4,6 +4,8 @@ import { memo } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { MermaidDiagram } from '@/components/assistant/MermaidDiagram';
+import { AnswerImage, answerUrlTransform } from '@/components/assistant/AnswerImage';
+import { CodeSnippet } from '@/components/assistant/CodeSnippet';
 
 /**
  * User-message text rendering. Bare react-markdown with GFM but no
@@ -61,12 +63,14 @@ export const AssistantTextPart = memo(function AssistantTextPart({ text }: { tex
     <div className='prose prose-sm dark:prose-invert max-w-none break-words'>
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
+        urlTransform={answerUrlTransform}
         components={{
           a: ({ href, children }) => (
             <a href={href} target='_blank' rel='noopener noreferrer'>
               {children}
             </a>
           ),
+          img: AnswerImage,
           code: ({ children, className }) => {
             // Inline code: no className. Fenced blocks: get a language-x class.
             if (!className) {
@@ -89,6 +93,16 @@ export const AssistantTextPart = memo(function AssistantTextPart({ text }: { tex
             ) {
               const code = block.children.map((c) => (c.type === 'text' ? c.value : '')).join('');
               return <MermaidDiagram code={code.trimEnd()} />;
+            }
+            // Other code shows as a snippet: highlighted, with a copy button.
+            if (block?.type === 'element' && block.tagName === 'code') {
+              const code = block.children.map((c) => (c.type === 'text' ? c.value : '')).join('');
+              const language = Array.isArray(lang)
+                ? String(lang.find((c) => String(c).startsWith('language-')) ?? '').slice(9)
+                : '';
+              return (
+                <CodeSnippet language={language || undefined} code={code.replace(/\n$/, '')} />
+              );
             }
             return (
               <pre className='bg-base-300/40 my-2 overflow-auto rounded-md px-3 py-2 font-mono text-xs'>
