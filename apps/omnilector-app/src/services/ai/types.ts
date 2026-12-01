@@ -4,6 +4,8 @@ import type { CitationStyle } from '@/utils/citation';
 
 export type AIProviderName = 'lmstudio' | 'ollama' | 'anthropic' | 'openrouter';
 
+export type IndexGranularity = 'chapter' | 'book';
+
 export interface AIProvider {
   id: AIProviderName;
   name: string;
@@ -53,6 +55,12 @@ export interface AISettings {
   citationStyle?: CitationStyle;
   maxContextChunks: number;
   indexingMode: 'on-demand' | 'background';
+  /**
+   * How a book is cut for indexing: 'chapter' (default) embeds one TOC chapter
+   * at a time; 'book' reads it as one text, with passages running across
+   * chapters, embedded in fixed-size batches.
+   */
+  indexGranularity?: IndexGranularity;
 
   /**
    * Reedy MVP retrieval (Turso vector + Tantivy FTS + CFI citations).
@@ -96,6 +104,7 @@ export interface BookIndexMeta {
   totalChunks: number;
   embeddingModel: string;
   lastUpdated: number;
+  granularity?: IndexGranularity;
 }
 
 export interface IndexingState {
@@ -112,6 +121,8 @@ export interface EmbeddingProgress {
   total: number;
   phase: 'chunking' | 'embedding' | 'indexing';
   chapterTitle?: string;
+  /** What `current`/`total` count while embedding: chapters (default) or batches. */
+  unit?: 'chapter' | 'batch';
 }
 
 // stored AI conversation for a book

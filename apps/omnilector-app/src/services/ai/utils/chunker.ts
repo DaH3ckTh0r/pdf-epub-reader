@@ -42,6 +42,42 @@ function findBreakPoint(text: string, targetPos: number, searchRange = 50): numb
   return targetPos;
 }
 
+/** Passages of at most maxChunkSize characters, each with where it starts in `text`. */
+export function splitText(
+  text: string,
+  options?: Partial<ChunkingOptions>,
+): { start: number; text: string }[] {
+  const opts = { ...DEFAULT_OPTIONS, ...options };
+  if (!text || text.length < opts.minChunkSize) {
+    return text ? [{ start: 0, text: text.trim() }] : [];
+  }
+
+  const spans: { start: number; text: string }[] = [];
+  let position = 0;
+
+  while (position < text.length) {
+    let chunkEnd = position + opts.maxChunkSize;
+
+    if (chunkEnd >= text.length) {
+      const remaining = text.slice(position).trim();
+      if (remaining.length >= opts.minChunkSize) {
+        spans.push({ start: position, text: remaining });
+      } else if (spans.length > 0) {
+        spans[spans.length - 1]!.text += ' ' + remaining;
+      }
+      break;
+    }
+
+    chunkEnd = findBreakPoint(text, chunkEnd);
+    const chunkText = text.slice(position, chunkEnd).trim();
+    if (chunkText.length >= opts.minChunkSize) spans.push({ start: position, text: chunkText });
+
+    position = chunkEnd - opts.overlapSize;
+  }
+
+  return spans;
+}
+
 export function chunkSection(
   doc: Document,
   sectionIndex: number,
@@ -50,65 +86,12 @@ export function chunkSection(
   cumulativeSizeBeforeSection: number, // total chars in all sections before this one
   options?: Partial<ChunkingOptions>,
 ): Omit<TextChunk, 'chapterIndex'>[] {
-  const opts = { ...DEFAULT_OPTIONS, ...options };
-  const text = extractTextFromDocument(doc);
-
-  if (!text || text.length < opts.minChunkSize) {
-    return text
-      ? [
-          {
-            id: `${bookHash}-${sectionIndex}-0`,
-            bookHash,
-            sectionIndex,
-            chapterTitle,
-            text: text.trim(),
-            pageNumber: Math.floor(cumulativeSizeBeforeSection / SIZE_PER_PAGE),
-          },
-        ]
-      : [];
-  }
-
-  const chunks: Omit<TextChunk, 'chapterIndex'>[] = [];
-  let position = 0;
-  let chunkIndex = 0;
-
-  while (position < text.length) {
-    let chunkEnd = position + opts.maxChunkSize;
-
-    if (chunkEnd >= text.length) {
-      const remaining = text.slice(position).trim();
-      if (remaining.length >= opts.minChunkSize) {
-        chunks.push({
-          id: `${bookHash}-${sectionIndex}-${chunkIndex}`,
-          bookHash,
-          sectionIndex,
-          chapterTitle,
-          text: remaining,
-          pageNumber: Math.floor((cumulativeSizeBeforeSection + position) / SIZE_PER_PAGE),
-        });
-      } else if (chunks.length > 0) {
-        chunks[chunks.length - 1]!.text += ' ' + remaining;
-      }
-      break;
-    }
-
-    chunkEnd = findBreakPoint(text, chunkEnd);
-    const chunkText = text.slice(position, chunkEnd).trim();
-
-    if (chunkText.length >= opts.minChunkSize) {
-      chunks.push({
-        id: `${bookHash}-${sectionIndex}-${chunkIndex}`,
-        bookHash,
-        sectionIndex,
-        chapterTitle,
-        text: chunkText,
-        pageNumber: Math.floor((cumulativeSizeBeforeSection + position) / SIZE_PER_PAGE),
-      });
-      chunkIndex++;
-    }
-
-    position = chunkEnd - opts.overlapSize;
-  }
-
-  return chunks;
+  return splitText(extractTextFromDocument(doc), options).map((span, chunkIndex) => ({
+    id: `${bookHash}-${sectionIndex}-${chunkIndex}`,
+    bookHash,
+    sectionIndex,
+    chapterTitle,
+    text: span.text,
+    pageNumber: Math.floor((cumulativeSizeBeforeSection + span.start) / SIZE_PER_PAGE),
+  }));
 }

@@ -14,10 +14,16 @@ import {
 } from '@/services/ai/providers/OpenRouterProvider';
 import { ANTHROPIC_MODELS, DEFAULT_AI_SETTINGS } from '@/services/ai/constants';
 import { isLikelyEmbeddingModel } from '@/services/ai/embeddingSource';
-import type { AISettings, AIProviderName } from '@/services/ai/types';
+import type { AISettings, AIProviderName, IndexGranularity } from '@/services/ai/types';
 import { exportReedyMetricsBundle } from '@/services/reedy/instrumentation';
 import { isTauriAppPlatform } from '@/services/environment';
-import { BoxedList, SettingLabel, SettingsRow, SettingsSwitchRow } from './primitives';
+import {
+  BoxedList,
+  SettingLabel,
+  SettingsRow,
+  SettingsSelect,
+  SettingsSwitchRow,
+} from './primitives';
 import OllamaServerRow from './OllamaServerRow';
 
 type ConnectionStatus = 'idle' | 'testing' | 'success' | 'error';
@@ -82,6 +88,10 @@ const AIPanel: React.FC = () => {
   const [openrouterModels, setOpenrouterModels] = useState<OpenRouterModelInfo[]>([]);
   const [openrouterFetchingModels, setOpenrouterFetchingModels] = useState(false);
   const [openrouterModelsError, setOpenrouterModelsError] = useState('');
+
+  const [indexGranularity, setIndexGranularity] = useState<IndexGranularity>(
+    aiSettings.indexGranularity ?? 'chapter',
+  );
 
   const [connectionStatus, setConnectionStatus] = useState<ConnectionStatus>('idle');
   const [errorMessage, setErrorMessage] = useState('');
@@ -880,6 +890,38 @@ const AIPanel: React.FC = () => {
           </div>
         </BoxedList>
       )}
+
+      <BoxedList
+        title={_('Book Index')}
+        className={disabledSection}
+        description={_(
+          'Applies to books indexed from now on. Re-index a book to change how it is indexed.',
+        )}
+      >
+        <SettingsRow
+          label={_('Index by')}
+          description={
+            indexGranularity === 'book'
+              ? _('One text; passages can span chapters')
+              : _('One chapter at a time')
+          }
+        >
+          <SettingsSelect
+            value={indexGranularity}
+            ariaLabel={_('Index by')}
+            disabled={!enabled}
+            options={[
+              { value: 'chapter', label: _('Chapter') },
+              { value: 'book', label: _('Whole book') },
+            ]}
+            onChange={(e) => {
+              const next = e.target.value as IndexGranularity;
+              setIndexGranularity(next);
+              saveAiSetting('indexGranularity', next);
+            }}
+          />
+        </SettingsRow>
+      </BoxedList>
 
       <BoxedList
         title={_('Reedy Retrieval (Beta)')}

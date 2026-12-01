@@ -1,6 +1,6 @@
 import { embed, embedMany } from 'ai';
 import { aiStore } from './storage/aiStore';
-import { chunkSection, extractTextFromDocument } from './utils/chunker';
+import { chunkSection, extractTextFromDocument, splitText, SIZE_PER_PAGE } from './utils/chunker';
 import { withRetryAndTimeout, AI_TIMEOUTS, AI_RETRY_CONFIGS } from './utils/retry';
 import { resolveAIProvider } from './providers';
 import { aiLogger } from './logger';
@@ -110,6 +110,142 @@ async function splitIntoChapters(bookDoc: BookDocType): Promise<Chapter[]> {
   return chapters;
 }
 
+/** Passages embedded per request when the whole book is indexed as one text. */
+export const BOOK_EMBED_BATCH = 64;
+
+type Provider = Awaited<ReturnType<typeof resolveAIProvider>>;
+
+async function embedChunks(provider: Provider, chunks: TextChunk[], label: string) {
+  try {
+    const { embeddings } = await withRetryAndTimeout(
+      () =>
+        embedMany({
+          model: provider.getEmbeddingModel(),
+          values: chunks.map((chunk) => chunk.text),
+        }),
+      AI_TIMEOUTS.EMBEDDING_BATCH,
+      AI_RETRY_CONFIGS.EMBEDDING,
+    );
+    chunks.forEach((chunk, k) => {
+      chunk.embedding = embeddings[k];
+    });
+  } catch (e) {
+    aiLogger.embedding.error(label, (e as Error).message);
+    throw e;
+  }
+}
+
+interface IndexRun {
+  bookDoc: BookDocType;
+  bookHash: string;
+  provider: Provider;
+  cumulativeSizes: number[];
+  onProgress?: (progress: EmbeddingProgress) => void;
+}
+
+// One TOC chapter at a time: chunk its sections, embed, aiStore.
+async function indexByChapter(run: IndexRun): Promise<TextChunk[]> {
+  const { bookDoc, bookHash, provider, cumulativeSizes, onProgress } = run;
+  const sections = bookDoc.sections || [];
+  const chapters = await splitIntoChapters(bookDoc);
+  const allChunks: TextChunk[] = [];
+
+  for (let c = 0; c < chapters.length; c++) {
+    const chapter = chapters[c]!;
+    onProgress?.({
+      current: c,
+      total: chapters.length,
+      phase: 'embedding',
+      chapterTitle: chapter.title,
+    });
+    aiLogger.rag.indexProgress('embedding', c, chapters.length);
+
+    const chunks: TextChunk[] = [];
+    for (const i of chapter.sectionIndices) {
+      try {
+        const doc = await sections[i]!.createDocument();
+        const text = extractTextFromDocument(doc);
+        if (text.length < 100) continue;
+        const sectionChunks = chunkSection(
+          doc,
+          i,
+          chapter.title,
+          bookHash,
+          cumulativeSizes[i] ?? 0,
+        );
+        aiLogger.chunker.section(i, text.length, sectionChunks.length);
+        for (const chunk of sectionChunks) chunks.push({ ...chunk, chapterIndex: c });
+      } catch (e) {
+        aiLogger.chunker.error(i, (e as Error).message);
+      }
+    }
+    if (chunks.length === 0) continue;
+
+    await embedChunks(provider, chunks, `chapter ${c}`);
+    aiLogger.store.saveChunks(bookHash, chunks.length);
+    await aiStore.saveChunks(chunks);
+    allChunks.push(...chunks);
+  }
+  onProgress?.({ current: chapters.length, total: chapters.length, phase: 'embedding' });
+  return allChunks;
+}
+
+// The whole book as one text: passages run across sections and chapters and
+// are embedded BOOK_EMBED_BATCH at a time. Each passage is placed (section,
+// chapter, page) where it starts.
+async function indexWholeBook(run: IndexRun): Promise<TextChunk[]> {
+  const { bookDoc, bookHash, provider, cumulativeSizes, onProgress } = run;
+  const sections = bookDoc.sections || [];
+  const chapters = await splitIntoChapters(bookDoc);
+  const chapterOf = new Map<number, number>();
+  chapters.forEach((ch, c) => ch.sectionIndices.forEach((i) => chapterOf.set(i, c)));
+
+  const segments: { sectionIndex: number; start: number }[] = [];
+  let fullText = '';
+  for (let i = 0; i < sections.length; i++) {
+    try {
+      const text = extractTextFromDocument(await sections[i]!.createDocument());
+      if (text.length < 100) continue;
+      if (fullText) fullText += '\n\n';
+      segments.push({ sectionIndex: i, start: fullText.length });
+      fullText += text;
+    } catch (e) {
+      aiLogger.chunker.error(i, (e as Error).message);
+    }
+  }
+
+  const chunks: TextChunk[] = splitText(fullText).map((span, n) => {
+    let seg = segments[0]!;
+    for (const s of segments) {
+      if (s.start > span.start) break;
+      seg = s;
+    }
+    const chapterIndex = chapterOf.get(seg.sectionIndex) ?? 0;
+    const offset = (cumulativeSizes[seg.sectionIndex] ?? 0) + span.start - seg.start;
+    return {
+      id: `${bookHash}-b${n}`,
+      bookHash,
+      sectionIndex: seg.sectionIndex,
+      chapterIndex,
+      chapterTitle: chapters[chapterIndex]?.title ?? `Section ${seg.sectionIndex + 1}`,
+      text: span.text,
+      pageNumber: Math.floor(offset / SIZE_PER_PAGE),
+    };
+  });
+
+  const batches = Math.ceil(chunks.length / BOOK_EMBED_BATCH);
+  for (let b = 0; b < batches; b++) {
+    onProgress?.({ current: b, total: batches, phase: 'embedding', unit: 'batch' });
+    aiLogger.rag.indexProgress('embedding', b, batches);
+    const batch = chunks.slice(b * BOOK_EMBED_BATCH, (b + 1) * BOOK_EMBED_BATCH);
+    await embedChunks(provider, batch, `batch ${b}`);
+    aiLogger.store.saveChunks(bookHash, batch.length);
+    await aiStore.saveChunks(batch);
+  }
+  onProgress?.({ current: batches, total: batches, phase: 'embedding', unit: 'batch' });
+  return chunks;
+}
+
 export async function indexBook(
   bookDoc: BookDocType,
   bookHash: string,
@@ -127,6 +263,7 @@ export async function indexBook(
   aiLogger.rag.indexStart(bookHash, title);
   const provider = await resolveAIProvider(settings);
   const sections = bookDoc.sections || [];
+  const granularity = settings.indexGranularity ?? 'chapter';
 
   // calculate cumulative character sizes like toc.ts does
   const sizes = sections.map((s) => (s.linear !== 'no' && s.size > 0 ? s.size : 0));
@@ -137,92 +274,34 @@ export async function indexBook(
     return current;
   });
 
-  const embeddingModelName = provider.getEmbeddingModelId();
-
   try {
     onProgress?.({ current: 0, total: 1, phase: 'chunking' });
     // drop records left by an earlier interrupted run so they can't mix with this one
     await aiStore.clearBook(bookHash);
-    const chapters = await splitIntoChapters(bookDoc);
-    const allChunks: TextChunk[] = [];
-
-    for (let c = 0; c < chapters.length; c++) {
-      const chapter = chapters[c]!;
-      onProgress?.({
-        current: c,
-        total: chapters.length,
-        phase: 'embedding',
-        chapterTitle: chapter.title,
-      });
-      aiLogger.rag.indexProgress('embedding', c, chapters.length);
-
-      // 1. split: chunk only this chapter's sections
-      const chunks: TextChunk[] = [];
-      for (const i of chapter.sectionIndices) {
-        try {
-          const doc = await sections[i]!.createDocument();
-          const text = extractTextFromDocument(doc);
-          if (text.length < 100) continue;
-          const sectionChunks = chunkSection(
-            doc,
-            i,
-            chapter.title,
-            bookHash,
-            cumulativeSizes[i] ?? 0,
-          );
-          aiLogger.chunker.section(i, text.length, sectionChunks.length);
-          for (const chunk of sectionChunks) chunks.push({ ...chunk, chapterIndex: c });
-        } catch (e) {
-          aiLogger.chunker.error(i, (e as Error).message);
-        }
-      }
-      if (chunks.length === 0) continue;
-
-      // 2. embed this chapter
-      try {
-        const { embeddings } = await withRetryAndTimeout(
-          () =>
-            embedMany({
-              model: provider.getEmbeddingModel(),
-              values: chunks.map((chunk) => chunk.text),
-            }),
-          AI_TIMEOUTS.EMBEDDING_BATCH,
-          AI_RETRY_CONFIGS.EMBEDDING,
-        );
-        chunks.forEach((chunk, k) => {
-          chunk.embedding = embeddings[k];
-        });
-      } catch (e) {
-        aiLogger.embedding.error(`chapter ${c}`, (e as Error).message);
-        throw e;
-      }
-
-      // 3. store this chapter
-      aiLogger.store.saveChunks(bookHash, chunks.length);
-      await aiStore.saveChunks(chunks);
-      allChunks.push(...chunks);
-    }
+    const run = { bookDoc, bookHash, provider, cumulativeSizes, onProgress };
+    const allChunks =
+      granularity === 'book' ? await indexWholeBook(run) : await indexByChapter(run);
 
     aiLogger.chunker.complete(bookHash, allChunks.length);
     if (allChunks.length === 0) {
       aiLogger.rag.indexComplete(bookHash, 0, Date.now() - startTime);
       return;
     }
-    onProgress?.({ current: chapters.length, total: chapters.length, phase: 'embedding' });
 
     onProgress?.({ current: 0, total: 2, phase: 'indexing' });
     aiLogger.store.saveBM25(bookHash);
     await aiStore.saveBM25Index(bookHash, allChunks);
 
-    // meta goes last: isIndexed() only reports true once every chapter is stored
+    // meta goes last: isIndexed() only reports true once every chunk is stored
     const meta: BookIndexMeta = {
       bookHash,
       bookTitle: title,
       authorName: extractAuthor(bookDoc.metadata),
       totalSections: sections.length,
       totalChunks: allChunks.length,
-      embeddingModel: embeddingModelName,
+      embeddingModel: provider.getEmbeddingModelId(),
       lastUpdated: Date.now(),
+      granularity,
     };
     onProgress?.({ current: 1, total: 2, phase: 'indexing' });
     aiLogger.store.saveMeta(meta);

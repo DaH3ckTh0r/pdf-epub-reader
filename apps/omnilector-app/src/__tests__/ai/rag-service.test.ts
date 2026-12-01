@@ -52,6 +52,7 @@ import {
   hybridSearch,
   indexBook,
   type BookDocType,
+  BOOK_EMBED_BATCH,
 } from '@/services/ai/ragService';
 import { aiStore } from '@/services/ai/storage/aiStore';
 import type { AISettings } from '@/services/ai/types';
@@ -176,6 +177,53 @@ describe('ragService.indexBook', () => {
     expect(saved).toHaveLength(1);
     expect(saved[0]![0]!.chapterIndex).toBe(0);
     expect(aiStore.saveMeta).not.toHaveBeenCalled();
+  });
+});
+
+// Whole-book mode: the book is one continuous text, cut into passages with
+// no regard for chapters, and embedded in fixed-size batches.
+describe('ragService.indexBook, whole book', () => {
+  const wholeBook = { ...settings, indexGranularity: 'book' } as AISettings;
+
+  beforeEach(() => {
+    events.length = 0;
+    saved.length = 0;
+    vi.clearAllMocks();
+  });
+
+  test('passages run across chapter boundaries', async () => {
+    const toc = [
+      { id: 0, label: 'One', href: 's0.xhtml' },
+      { id: 1, label: 'Two', href: 's1.xhtml' },
+      { id: 2, label: 'Three', href: 's2.xhtml' },
+    ];
+    await indexBook(book(toc), 'hash-b', wholeBook);
+
+    const chunks = saved.flat();
+    expect(chunks.some((c) => c.text.includes('alpha') && c.text.includes('beta'))).toBe(true);
+    // each passage is placed where it starts: section, chapter and page
+    const crossing = chunks.find((c) => c.text.includes('alpha') && c.text.includes('beta'))!;
+    expect(crossing.sectionIndex).toBe(0);
+    expect(crossing.chapterTitle).toBe('One');
+    const last = chunks.at(-1)!;
+    expect(last.text).toContain('gamma');
+    expect(last.sectionIndex).toBeGreaterThan(0);
+    expect(new Set(chunks.map((c) => c.id)).size).toBe(chunks.length);
+    expect(aiStore.saveMeta).toHaveBeenCalledWith(
+      expect.objectContaining({ granularity: 'book', totalChunks: chunks.length }),
+    );
+  });
+
+  test('embeds and stores in batches of a fixed size, not per chapter', async () => {
+    const doc = book();
+    for (let i = 3; i < 2 * BOOK_EMBED_BATCH; i++) {
+      doc.sections!.push(section(`s${i}.xhtml`, paragraph(`w${i}`)));
+    }
+    await indexBook(doc, 'hash-batches', wholeBook);
+
+    const total = saved.flat().length;
+    expect(total).toBeGreaterThan(BOOK_EMBED_BATCH);
+    expect(saved.map((s) => s.length)).toEqual([BOOK_EMBED_BATCH, total - BOOK_EMBED_BATCH]);
   });
 });
 

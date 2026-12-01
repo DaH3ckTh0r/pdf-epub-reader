@@ -416,10 +416,15 @@ const LegacyAIAssistant = ({ bookKey }: AIAssistantProps) => {
           <p className='text-foreground mb-1 text-sm font-medium'>{_('Indexing book...')}</p>
           <p className='text-muted-foreground text-xs'>
             {indexProgress?.phase === 'embedding'
-              ? _('Chapter {{current}} of {{total}}', {
-                  current: Math.min(indexProgress.current + 1, indexProgress.total),
-                  total: indexProgress.total,
-                })
+              ? indexProgress.unit === 'batch'
+                ? _('Batch {{current}} of {{total}}', {
+                    current: Math.min(indexProgress.current + 1, indexProgress.total),
+                    total: indexProgress.total,
+                  })
+                : _('Chapter {{current}} of {{total}}', {
+                    current: Math.min(indexProgress.current + 1, indexProgress.total),
+                    total: indexProgress.total,
+                  })
               : _('Preparing...')}
           </p>
         </div>
